@@ -1,304 +1,20 @@
-from datetime import datetime
-from datetime import datetime
 import os
+import re
+from datetime import datetime
 import streamlit as st
-
-try:
-    from google import genai
-    GENAI_AVAILABLE = True
-except ImportError:
-    genai = None
-    GENAI_AVAILABLE = False
+from google import genai
+from google.genai import types
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 st.set_page_config(
-    page_title="Cây cà-lem của 2 anh zai",
-    page_icon="🍨",
+    page_title="Cây Cà-Lem Của 2 Anh Zai - Artisanal Gelato & Sweets",
+    page_icon="🍦",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# --- CSS TƯƠNG PHẢN CAO & ĐỒNG NHẤT KÍCH THƯỚC CARD ---
-st.markdown(
-    """
-    <style>
-        .stApp {
-            background: #fff7f9 !important;
-            color: #1f171a !important;
-        }
-        .stApp p, .stApp span, .stApp label, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
-            color: #1f171a;
-        }
-        .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"] {
-            color: #1f171a !important;
-        }
-        .stApp .stTextInput input,
-        .stApp .stTextArea textarea,
-        .stApp .stNumberInput input,
-        .stApp .stSelectbox div[data-baseweb="select"] > div {
-            background-color: #ffffff !important;
-            color: #1f171a !important;
-            border: 1.5px solid #e5b8c5 !important;
-            border-radius: 10px !important;
-        }
-        .stApp .stRadio label, .stApp .stCheckbox label {
-            color: #1f171a !important;
-            font-weight: 600 !important;
-        }
-        .stApp button[data-baseweb="tab"] {
-            color: #4a353c !important;
-            font-weight: 700 !important;
-        }
-        .stApp button[data-baseweb="tab"][aria-selected="true"] {
-            color: #c9185b !important;
-        }
-
-        .shop-banner {
-            position: relative;
-            border-radius: 20px;
-            overflow: hidden;
-            border: 2px solid #f2c4d1;
-            margin-bottom: 14px;
-            box-shadow: 0 10px 28px rgba(201, 24, 91, 0.12);
-        }
-        .shop-banner img {
-            width: 100%;
-            height: 300px;
-            object-fit: cover;
-            display: block;
-        }
-        .banner-overlay {
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(90deg, rgba(25, 13, 18, 0.85) 0%, rgba(25, 13, 18, 0.55) 55%, rgba(25, 13, 18, 0.15) 100%);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 28px 34px;
-        }
-        .banner-badge {
-            display: inline-block;
-            width: fit-content;
-            background: #ff4d8d;
-            color: #ffffff !important;
-            font-size: 12px;
-            font-weight: 800;
-            padding: 5px 12px;
-            border-radius: 999px;
-            margin-bottom: 10px;
-        }
-        .banner-title {
-            color: #ffffff !important;
-            font-size: 36px;
-            font-weight: 900;
-            line-height: 1.15;
-            margin: 0 0 8px 0;
-        }
-        .banner-sub {
-            color: #ffeef3 !important;
-            font-size: 15px;
-            max-width: 620px;
-            margin: 0;
-        }
-
-        .promo-bar {
-            background: linear-gradient(90deg, #ff75a0 0%, #ffa6c1 55%, #ffe0a3 100%);
-            color: #241016 !important;
-            font-weight: 800;
-            text-align: center;
-            padding: 11px 16px;
-            border-radius: 12px;
-            margin: 8px 0 18px 0;
-            font-size: 14px;
-            border: 1px solid #f09bb4;
-        }
-
-        .menu-card {
-            background: #ffffff;
-            border: 1.5px solid #ecc6d1;
-            border-radius: 16px;
-            padding: 12px;
-            margin-bottom: 6px;
-            box-shadow: 0 6px 18px rgba(31, 23, 26, 0.05);
-        }
-        .menu-img {
-            width: 100%;
-            height: 190px;
-            object-fit: cover;
-            border-radius: 12px;
-            display: block;
-            background: #fde8ef;
-        }
-        .menu-title {
-            color: #1f171a !important;
-            font-size: 17px;
-            font-weight: 800;
-            margin: 10px 0 2px 0;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .menu-meta {
-            color: #8c2d50 !important;
-            font-size: 12px;
-            font-weight: 700;
-            margin-bottom: 4px;
-        }
-        .menu-desc {
-            color: #4a3b40 !important;
-            font-size: 13px;
-            line-height: 1.4;
-            height: 36px;
-            overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            margin-bottom: 8px;
-        }
-        .price-tag {
-            color: #c9185b !important;
-            font-size: 19px;
-            font-weight: 900;
-        }
-
-        .invoice-box {
-            background: #ffffff;
-            border: 2px dashed #d6336c;
-            border-radius: 12px;
-            padding: 18px;
-            font-family: 'Courier New', monospace;
-            white-space: pre-wrap;
-            color: #1a1a1a !important;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-
-        div.stButton > button[kind="primary"],
-        div[data-testid="stFormSubmitButton"] > button {
-            background: linear-gradient(90deg, #e62e6d, #c9185b) !important;
-            border: none !important;
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            border-radius: 10px !important;
-        }
-        div.stButton > button[kind="secondary"] {
-            background: #ffffff !important;
-            color: #1f171a !important;
-            border: 1.5px solid #d9a7b6 !important;
-            border-radius: 10px !important;
-            font-weight: 700 !important;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-BANNER_IMG = "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=1400&q=80"
-FALLBACK_IMG = "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=800&q=80"
-
-# --- DỮ LIỆU 9 MÓN KEM ---
-PRODUCTS = [
-    {
-        "id": "strawberry",
-        "name": "Kem Dâu Tây Đà Lạt",
-        "category": "Kem Trái Cây",
-        "rating": "4.9",
-        "price_1": 35000,
-        "price_2": 62000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=800&q=80",
-        "desc": "Dâu tươi Đà Lạt xay mịn, vị chua ngọt dịu nhẹ.",
-    },
-    {
-        "id": "matcha",
-        "name": "Gelato Matcha Nhật Bản",
-        "category": "Kem Gelato Ý",
-        "rating": "4.8",
-        "price_1": 38000,
-        "price_2": 68000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1505394033641-40c6ad1178d7?auto=format&fit=crop&w=800&q=80",
-        "desc": "Trà xanh Uji nguyên chất, hậu vị chát thanh.",
-    },
-    {
-        "id": "durian",
-        "name": "Kem Bơ Sầu Riêng Đặc Biệt",
-        "category": "Kem Ly Đặc Biệt",
-        "rating": "5.0",
-        "price_1": 45000,
-        "price_2": 80000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=800&q=80",
-        "desc": "Bơ sáp béo ngậy kết hợp sầu riêng Ri6 thơm lừng.",
-    },
-    {
-        "id": "choco",
-        "name": "Chocolate Bỉ Phô Mai",
-        "category": "Bánh Kem Lạnh",
-        "rating": "4.9",
-        "price_1": 39000,
-        "price_2": 70000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=800&q=80",
-        "desc": "Socola đen 70% kèm lớp kem phô mai mát lạnh.",
-    },
-    {
-        "id": "mango",
-        "name": "Sorbet Xoài Cát Hòa Lộc",
-        "category": "Kem Trái Cây",
-        "rating": "4.8",
-        "price_1": 34000,
-        "price_2": 60000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1501443762994-82bd47bb89a7?auto=format&fit=crop&w=800&q=80",
-        "desc": "100% xoài chín tự nhiên, giải nhiệt cực nhanh.",
-    },
-    {
-        "id": "vanilla",
-        "name": "Gelato Vani Madagascar",
-        "category": "Kem Gelato Ý",
-        "rating": "4.7",
-        "price_1": 35000,
-        "price_2": 62000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1560008581-09826d1de69e?auto=format&fit=crop&w=800&q=80",
-        "desc": "Hạt vani thật, thơm dịu và dẻo mịn chuẩn Ý.",
-    },
-    {
-        "id": "coconut",
-        "name": "Kem Dừa Non Bến Tre",
-        "category": "Kem Ly Đặc Biệt",
-        "rating": "4.9",
-        "price_1": 39000,
-        "price_2": 69000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1516559828984-fb3b99548b21?auto=format&fit=crop&w=800&q=80",
-        "desc": "Nước cốt dừa tươi béo thơm kèm cơm dừa non.",
-    },
-    {
-        "id": "tiramisu",
-        "name": "Bánh Kem Lạnh Tiramisu",
-        "category": "Bánh Kem Lạnh",
-        "rating": "4.9",
-        "price_1": 44000,
-        "price_2": 79000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=800&q=80",
-        "desc": "Hương espresso đậm đà cùng phô mai Mascarpone.",
-    },
-    {
-        "id": "topping",
-        "name": "Combo Topping & Bánh Ốc Quế",
-        "category": "Topping",
-        "rating": "4.9",
-        "price_1": 29000,
-        "price_2": 52000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80",
-        "desc": "Waffle giòn, trân châu trắng, sốt dâu và hạnh nhân.",
-    },
-]
-
+# ==================== DỮ LIỆU THỰC ĐƠN ====================
 CATEGORIES = [
     "Tất cả",
     "Kem Gelato Ý",
@@ -308,1104 +24,530 @@ CATEGORIES = [
     "Topping",
 ]
 
+PRODUCTS = [
+    {
+        "id": 1,
+        "name": "Kem Dâu Tây Đà Lạt",
+        "category": "Kem Trái Cây",
+        "desc": "Dâu tây tươi hái vườn Đà Lạt, vị chua ngọt dịu nhẹ và thơm tự nhiên.",
+        "price1": 35000,
+        "price2": 59000,
+        "rating": 4.9,
+        "reviews": "2.1k",
+        "image": "https://images.unsplash.com/photo-1557142046-c704a3adf364?auto=format&fit=crop&w=600&q=80",
+        "badge": "Best Seller",
+    },
+    {
+        "id": 2,
+        "name": "Gelato Matcha Nhật Bản",
+        "category": "Kem Gelato Ý",
+        "desc": "Bột matcha Uji thượng hạng kết hợp sữa tươi mịn béo, hậu vị thanh mát.",
+        "price1": 38000,
+        "price2": 65000,
+        "rating": 4.8,
+        "reviews": "1.5k",
+        "image": "https://images.unsplash.com/photo-1515823662972-da6a2e4d3002?auto=format&fit=crop&w=600&q=80",
+        "badge": "Yêu thích",
+    },
+    {
+        "id": 3,
+        "name": "Kem Bơ Sầu Riêng Đặc Biệt",
+        "category": "Kem Ly Đặc Biệt",
+        "desc": "Bơ sáp Đắk Lắk sánh mịn hòa quyện sầu riêng Ri6 thơm lừng béo ngậy.",
+        "price1": 45000,
+        "price2": 75000,
+        "rating": 5.0,
+        "reviews": "3.4k",
+        "image": "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=600&q=80",
+        "badge": "Signature",
+    },
+    {
+        "id": 4,
+        "name": "Chocolate Bỉ Phô Mai",
+        "category": "Kem Gelato Ý",
+        "desc": "Cacao Bỉ 70% đắng nhẹ quyện cùng kem phô mai mặn ngọt đầy cuốn hút.",
+        "price1": 39000,
+        "price2": 67000,
+        "rating": 4.9,
+        "reviews": "1.8k",
+        "image": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=600&q=80",
+        "badge": "",
+    },
+    {
+        "id": 5,
+        "name": "Kem Xoài Cát Hòa Lộc",
+        "category": "Kem Trái Cây",
+        "desc": "Xoài chín cây vàng ươm xay nhuyễn, mát lạnh sảng khoái cho ngày nắng.",
+        "price1": 36000,
+        "price2": 62000,
+        "rating": 4.8,
+        "reviews": "980",
+        "image": "https://images.unsplash.com/photo-1501443762994-82bd5dace89a?auto=format&fit=crop&w=600&q=80",
+        "badge": "Mới",
+    },
+    {
+        "id": 6,
+        "name": "Kem Sữa Chua Việt Quất",
+        "category": "Kem Ly Đặc Biệt",
+        "desc": "Sữa chua lên men tự nhiên kết hợp sốt việt quất chua thanh tốt cho sức khỏe.",
+        "price1": 37000,
+        "price2": 64000,
+        "rating": 4.9,
+        "reviews": "1.2k",
+        "image": "https://images.unsplash.com/photo-1488900128323-21503983a07e?auto=format&fit=crop&w=600&q=80",
+        "badge": "",
+    },
+    {
+        "id": 7,
+        "name": "Bánh Kem Lạnh Tiramisu",
+        "category": "Bánh Kem Lạnh",
+        "desc": "Lớp kem mascarpone mát lạnh, bánh sâm panh thấm cà phê espresso thơm dịu.",
+        "price1": 49000,
+        "price2": 89000,
+        "rating": 4.9,
+        "reviews": "850",
+        "image": "https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=600&q=80",
+        "badge": "Hot",
+    },
+    {
+        "id": 8,
+        "name": "Combo Topping Trái Cây & Hạnh Nhân",
+        "category": "Topping",
+        "desc": "Dâu tươi, việt quất, hạnh nhân lát rang bơ giòn rụm kèm sốt mật ong.",
+        "price1": 25000,
+        "price2": 42000,
+        "rating": 4.7,
+        "reviews": "620",
+        "image": "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=600&q=80",
+        "badge": "",
+    },
+]
 
-def load_gemini_api_key() -> str:
-    try:
-        if "GEMINI_API_KEY" in st.secrets and str(st.secrets["GEMINI_API_KEY"]).strip():
-            return str(st.secrets["GEMINI_API_KEY"]).strip()
-    except Exception:
-        pass
-    return os.getenv("GEMINI_API_KEY", "").strip()
-
-
-# --- SESSION STATE ---
-if "cart" not in st.session_state:
-    st.session_state.cart = []
-if "coupon_applied" not in st.session_state:
-    st.session_state.coupon_applied = False
-if "last_invoice" not in st.session_state:
-    st.session_state.last_invoice = None
-if "orders" not in st.session_state:
-    st.session_state.orders = []
-if "GEMINI_API_KEY" not in st.session_state:
-    st.session_state.GEMINI_API_KEY = load_gemini_api_key()
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = [
-        {
-            "role": "assistant",
-            "content": "Chào bạn! Mình là trợ lý của **Cây cà-lem của 2 anh zai**. Bạn muốn gợi ý vị kem, giá, combo hay mã **KEM29K** thì nhập câu hỏi rồi bấm **Hỏi** nhé!",
-        }
-    ]
+PROMO_CODES = {
+    "2ANHZAI": 0.15,
+    "KEM29K": 0.15,
+}
 
 
 def format_vnd(amount: int) -> str:
     return f"{amount:,.0f}đ".replace(",", ".")
 
 
-def add_to_cart(product: dict, size: str, unit_price: int):
-    key = f"{product['id']}_{size}"
-    for item in st.session_state.cart:
-        if item["key"] == key:
-            item["qty"] += 1
-            return
-    st.session_state.cart.append(
+def size_labels(category: str) -> tuple[str, str]:
+    if category == "Topping":
+        return "Phần nhỏ", "Phần lớn"
+    if category == "Bánh Kem Lạnh":
+        return "1 lát", "2 lát"
+    return "1 viên", "2 viên"
+
+
+# ==================== KHỞI TẠO SESSION STATE ====================
+st.session_state.setdefault("active_category", "Tất cả")
+st.session_state.setdefault("cart", [])
+st.session_state.setdefault("favorites", set())
+st.session_state.setdefault("promo_code", "")
+st.session_state.setdefault("orders", [])
+st.session_state.setdefault("user_name", "")
+st.session_state.setdefault(
+    "chat_messages",
+    [
         {
-            "key": key,
-            "name": product["name"],
-            "size": size,
-            "unit_price": unit_price,
-            "qty": 1,
+            "role": "assistant",
+            "content": (
+                "Chào bạn! Mình là chatbot **Gemini AI** của **Cây Cà-Lem Của 2 Anh Zai**. "
+                "Bạn cần tư vấn vị kem ít ngọt, ghép combo 2 viên hay áp mã **2ANHZAI** giảm 15%?"
+            ),
         }
-    )
-
-
-def build_menu_context() -> str:
-    lines = []
-    for p in PRODUCTS:
-        tag = " (có ưu đãi 29K cho 1 viên)" if p["promo_29k"] else ""
-        lines.append(
-            f"- {p['name']} [{p['category']}]: 1 viên {format_vnd(p['price_1'])}, "
-            f"2 viên {format_vnd(p['price_2'])}{tag}. Mô tả: {p['desc']}"
-        )
-    return "\n".join(lines)
-
-
-def ask_gemini_chatbot(question: str, api_key: str) -> str:
-    if not GENAI_AVAILABLE or genai is None:
-        return (
-            "Thiếu thư viện `google-genai`. Hãy push `requirements.txt` lên GitHub "
-            "rồi bấm **Manage app → Reboot app**."
-        )
-
-    key = (api_key or "").strip()
-    if not key:
-        return "Chưa có `GEMINI_API_KEY` trong Secrets hoặc sidebar."
-
-    system_instruction = (
-        "Bạn là nhân viên tư vấn thân thiện của quán 'Cây cà-lem của 2 anh zai'. "
-        "Hãy trả lời ngắn gọn, rõ ràng bằng tiếng Việt dựa trên thực đơn sau:\n"
-        f"{build_menu_context()}\n"
-        "Khuyến mãi: Đồng giá 29K (14:00-17:00), mã KEM29K giảm 15%, miễn phí giao đá khô từ 100.000đ (dưới 100k phí 15.000đ). "
-        "Hotline: 1900 6789."
-    )
-
-    contents = []
-    for msg in st.session_state.chat_history[-6:]:
-        role = "user" if msg["role"] == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": msg["content"]}]})
-    contents.append({"role": "user", "parts": [{"text": question}]})
-
-    use_vertex = key.startswith("AQ.")
-    try:
-        client = genai.Client(vertexai=True, api_key=key) if use_vertex else genai.Client(api_key=key)
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=contents,
-            config={"system_instruction": system_instruction},
-        )
-        return (response.text or "Mình chưa nhận được phản hồi, bạn thử hỏi lại nhé.").strip()
-    except Exception as exc:
-        return f"Lỗi gọi Gemini ({GEMINI_MODEL}): {exc}"
-
-
-def submit_chat_question(question: str):
-    q = (question or "").strip()
-    if not q:
-        st.warning("Vui lòng nhập câu hỏi trước khi bấm **Hỏi**.")
-        return
-    st.session_state.chat_history.append({"role": "user", "content": q})
-    answer = ask_gemini_chatbot(q, st.session_state.GEMINI_API_KEY)
-    st.session_state.chat_history.append({"role": "assistant", "content": answer})
-
-
-def build_invoice_text(
-    order_id: str,
-    customer: str,
-    phone: str,
-    address: str,
-    note: str,
-    items: list,
-    subtotal: int,
-    discount: int,
-    shipping: int,
-    total: int,
-) -> str:
-    now_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-    lines = [
-        "==========================================",
-        "      CÂY CÀ-LEM CỦA 2 ANH ZAI            ",
-        "   128 Nguyễn Huệ, Quận 1, TP.HCM         ",
-        "         Hotline: 1900 6789               ",
-        "==========================================",
-        f"Mã hóa đơn : {order_id}",
-        f"Ngày giờ   : {now_str}",
-        f"Khách hàng : {customer}",
-        f"SĐT        : {phone}",
-        f"Địa chỉ    : {address}",
-    ]
-    if note:
-        lines.append(f"Ghi chú    : {note}")
-    lines.extend([
-        "------------------------------------------",
-        "SẢN PHẨM",
-    ])
-    for idx, item in enumerate(items, 1):
-        line_total = item["unit_price"] * item["qty"]
-        lines.append(f"{idx}. {item['name']} ({item['size']})")
-        lines.append(f"   {item['qty']} x {format_vnd(item['unit_price'])} = {format_vnd(line_total)}")
-    lines.extend([
-        "------------------------------------------",
-        f"Tạm tính          : {format_vnd(subtotal)}",
-        f"Giảm giá (KEM29K) : -{format_vnd(discount)}",
-        f"Phí giao đá khô   : {format_vnd(shipping)}",
-        "==========================================",
-        f"TỔNG THANH TOÁN   : {format_vnd(total)}",
-        "==========================================",
-        "   Cảm ơn bạn đã ủng hộ 2 anh zai!        ",
-    ])
-    return "\n".join(lines)
-
-
-# --- SIDEBAR ---
-with st.sidebar:
-    st.markdown("### ⚙️ Cấu hình Gemini")
-    st.caption(f"Model: `{GEMINI_MODEL}`")
-    if not GENAI_AVAILABLE:
-        st.error("Chưa cài `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app.")
-    st.session_state.GEMINI_API_KEY = st.text_input(
-        "GEMINI_API_KEY",
-        value=st.session_state.GEMINI_API_KEY,
-        type="password",
-    ).strip()
-    if st.button("Xóa lịch sử chat", use_container_width=True):
-        st.session_state.chat_history = st.session_state.chat_history[:1]
-        st.rerun()
-
-# --- HEADER ---
-total_qty = sum(item["qty"] for item in st.session_state.cart)
-h1, h2 = st.columns([4, 1], vertical_alignment="center")
-with h1:
-    st.markdown("## 🍨 Cây cà-lem của 2 anh zai")
-    st.caption("Gelato & kem tươi thủ công • Giao đá khô giữ lạnh 15 phút • Hotline: 1900 6789")
-with h2:
-    st.metric("Giỏ hàng", f"{total_qty} món")
-
-# --- BANNER CHÍNH ---
-st.markdown(
-    f"""
-    <div class="shop-banner">
-        <img src="{BANNER_IMG}" onerror="this.src='{FALLBACK_IMG}';" alt="Banner Cây cà-lem của 2 anh zai">
-        <div class="banner-overlay">
-            <span class="banner-badge">🍨 MÁT LẠNH TỪNG MUỖNG • THỦ CÔNG MỖI NGÀY</span>
-            <h1 class="banner-title">Cây cà-lem của 2 anh zai</h1>
-            <p class="banner-sub">9 vị kem gelato, trái cây tươi, bánh kem lạnh &amp; topping. Đóng gói đá khô giữ lạnh giao tận nơi.</p>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
+    ],
 )
 
-st.markdown(
-    '<div class="promo-bar">🔥 ĐỒNG GIÁ 29K (14:00 - 17:00) &nbsp;|&nbsp; Mã <u>KEM29K</u> giảm 15% &nbsp;|&nbsp; Freeship đá khô từ 100.000đ</div>',
-    unsafe_allow_html=True,
-)
-
-# --- TABS CHÍNH ---
-tab_menu, tab_cart, tab_invoice, tab_chat = st.tabs([
-    f"🍨 Thực Đơn ({len(PRODUCTS)} món)",
-    f"🛒 Giỏ Hàng & Thanh Toán ({total_qty})",
-    "🧾 Hóa Đơn",
-    "🤖 Chatbot Gemini",
-])
-
-# ==================== TAB 1: THỰC ĐƠN ====================
-with tab_menu:
-    c_search, c_cat, c_promo = st.columns([2.2, 2.0, 1.0], vertical_alignment="center")
-    with c_search:
-        search_query = st.text_input("Tìm kiếm", placeholder="Tìm tên vị kem (VD: dâu, matcha, dừa...)", label_visibility="collapsed")
-    with c_cat:
-        selected_cat = st.selectbox("Danh mục", CATEGORIES, label_visibility="collapsed")
-    with c_promo:
-        promo_only = st.checkbox("Chỉ lọc vị 29K", value=False)
-
-    filtered = [
-        p
-        for p in PRODUCTS
-        if (selected_cat == "Tất cả" or p["category"] == selected_cat)
-        and (not promo_only or p["promo_29k"])
-        and (
-            not search_query.strip()
-            or search_query.lower() in p["name"].lower()
-            or search_query.lower() in p["desc"].lower()
-        )
-    ]
-
-    if not filtered:
-        st.info("Không tìm thấy món kem phù hợp. Hãy thử đổi bộ lọc hoặc xóa từ khóa.")
-    else:
-        for row_start in range(0, len(filtered), 3):
-            cols = st.columns(3)
-            for col_idx, product in enumerate(filtered[row_start : row_start + 3]):
-                with cols[col_idx]:
-                    size_choice = st.radio(
-                        "Quy cách",
-                        ["1 viên", "2 viên"],
-                        horizontal=True,
-                        key=f"size_{product['id']}",
-                        label_visibility="collapsed",
-                    )
-                    unit_price = product["price_1"] if size_choice == "1 viên" else product["price_2"]
-                    if promo_only and product["promo_29k"] and size_choice == "1 viên":
-                        unit_price = 29000
-
-                    st.markdown(
-                        f"""
-                        <div class="menu-card">
-                            <img class="menu-img" src="{product['image']}" onerror="this.src='{FALLBACK_IMG}';" alt="{product['name']}">
-                            <div class="menu-meta">{product['category']} · ⭐ {product['rating']}</div>
-                            <div class="menu-title">{product['name']}</div>
-                            <div class="menu-desc">{product['desc']}</div>
-                            <div class="price-tag">{format_vnd(unit_price)}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                    if st.button("Thêm vào giỏ", key=f"add_{product['id']}", type="primary", use_container_width=True):
-                        add_to_cart(product, size_choice, unit_price)
-                        st.toast(f"Đã thêm {product['name']} ({size_choice})")
-                        st.rerun()
-
-# ==================== TAB 2: GIỎ HÀNG & THANH TOÁN ====================
-with tab_cart:
-    if not st.session_state.cart:
-        st.info("Giỏ hàng đang trống. Hãy chọn món ở tab **Thực Đơn**.")
-    else:
-        left_col, right_col = st.columns([1.35, 1], gap="large")
-
-        with left_col:
-            st.subheader("Danh sách món đã chọn")
-            subtotal = 0
-            for i, item in enumerate(st.session_state.cart):
-                line_total = item["unit_price"] * item["qty"]
-                subtotal += line_total
-                with st.container(border=True):
-                    c1, c2, c3, c4 = st.columns([3.3, 1.5, 1.7, 0.8], vertical_alignment="center")
-                    c1.markdown(f"**{item['name']}**  \n{item['size']} • {format_vnd(item['unit_price'])}")
-                    new_qty = c2.number_input(
-                        "Số lượng",
-                        min_value=0,
-                        max_value=50,
-                        value=item["qty"],
-                        key=f"qty_{item['key']}",
-                        label_visibility="collapsed",
-                    )
-                    if new_qty != item["qty"]:
-                        if new_qty == 0:
-                            st.session_state.cart.pop(i)
-                        else:
-                            item["qty"] = new_qty
-                        st.rerun()
-                    c3.markdown(f"**{format_vnd(line_total)}**")
-                    if c4.button("✕", key=f"rm_{item['key']}"):
-                        st.session_state.cart.pop(i)
-                        st.rerun()
-
-            m1, m2 = st.columns([2.2, 1], vertical_alignment="bottom")
-            with m1:
-                coupon_input = st.text_input(
-                    "Mã giảm giá (thử: KEM29K)",
-                    value="KEM29K" if st.session_state.coupon_applied else "",
-                )
-            with m2:
-                if st.button("Áp dụng mã", use_container_width=True):
-                    if coupon_input.strip().upper() == "KEM29K":
-                        st.session_state.coupon_applied = True
-                        st.success("Đã áp dụng mã KEM29K (-15%).")
-                    else:
-                        st.session_state.coupon_applied = False
-                        st.error("Mã không hợp lệ.")
-
-        with right_col:
-            st.subheader("Địa chỉ giao hàng & Thanh toán")
-            discount = int(subtotal * 0.15) if st.session_state.coupon_applied else 0
-            shipping = 0 if subtotal >= 100000 else 15000
-            total = max(0, subtotal - discount + shipping)
-
-            with st.form("checkout_form"):
-                customer_name = st.text_input("Họ và tên *", placeholder="VD: Nguyễn Minh Anh")
-                customer_phone = st.text_input("Số điện thoại *", placeholder="VD: 0901234567")
-                customer_address = st.text_area("Địa chỉ giao hàng chi tiết *", placeholder="Số nhà, đường, phường/xã, quận/huyện...")
-                order_note = st.text_input("Ghi chú", placeholder="VD: Thêm đá khô, kèm muỗng")
-
-                st.divider()
-                st.write(f"Tạm tính: **{format_vnd(subtotal)}**")
-                st.write(f"Giảm giá: **-{format_vnd(discount)}**")
-                st.write(f"Phí giao đá khô: **{format_vnd(shipping)}**")
-                st.markdown(f"### Tổng thanh toán: {format_vnd(total)}")
-
-                submitted = st.form_submit_button("Thanh toán & In hóa đơn", use_container_width=True)
-                if submitted:
-                    if not customer_name.strip() or not customer_phone.strip() or not customer_address.strip():
-                        st.warning("Vui lòng nhập đầy đủ Họ tên, Số điện thoại và Địa chỉ giao hàng.")
-                    else:
-                        order_id = f"CL2A-{datetime.now().strftime('%H%M%S')}"
-                        invoice_text = build_invoice_text(
-                            order_id=order_id,
-                            customer=customer_name.strip(),
-                            phone=customer_phone.strip(),
-                            address=customer_address.strip(),
-                            note=order_note.strip(),
-                            items=list(st.session_state.cart),
-                            subtotal=subtotal,
-                            discount=discount,
-                            shipping=shipping,
-                            total=total,
-                        )
-                        st.session_state.last_invoice = {"order_id": order_id, "text": invoice_text}
-                        st.session_state.orders.append(st.session_state.last_invoice)
-                        st.session_state.cart = []
-                        st.session_state.coupon_applied = False
-                        st.success(f"Đã tạo hóa đơn **{order_id}**. Mở tab **Hóa Đơn** để xem và tải in.")
-
-# ==================== TAB 3: HÓA ĐƠN ====================
-with tab_invoice:
-    if not st.session_state.last_invoice:
-        st.info("Chưa có hóa đơn nào. Hãy thanh toán ở tab **Giỏ Hàng & Thanh Toán**.")
-    else:
-        inv = st.session_state.last_invoice
-        st.success(f"Hóa đơn **{inv['order_id']}**")
-        st.markdown(f"<div class='invoice-box'>{inv['text']}</div>", unsafe_allow_html=True)
-        st.download_button(
-            label="🖨️ Tải hóa đơn để in (.txt)",
-            data=inv["text"].encode("utf-8"),
-            file_name=f"hoa_don_{inv['order_id']}.txt",
-            mime="text/plain",
-            type="primary",
-        )
-
-# ==================== TAB 4: CHATBOT GEMINI (1 CHỖ DUY NHẤT) ====================
-with tab_chat:
-    st.subheader(f"Tư vấn cùng Gemini (`{GEMINI_MODEL}`)")
-    if not GENAI_AVAILABLE:
-        st.warning("Môi trường hiện tại thiếu `google-genai`. Hãy push `requirements.txt` lên GitHub rồi bấm **Manage app → Reboot app**.")
-    q_col, b_col = st.columns([5, 1], vertical_alignment="bottom")
-    with q_col:
-        chat_question = st.text_input(
-            "Nhập câu hỏi",
-            placeholder="VD: Gợi ý 2 vị kem cho người thích chua ngọt, tổng khoảng 80k...",
-            label_visibility="collapsed",
-            key="tab_chat_input",
-        )
-    with b_col:
-        if st.button("Hỏi", type="primary", use_container_width=True, key="tab_chat_ask_btn"):
-            submit_chat_question(chat_question)
-            st.rerun()
-
-    st.divider()
-    for msg in st.session_state.chat_history:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-import streamlit as st
-
-try:
-    from google import genai
-    GENAI_AVAILABLE = True
-except ImportError:
-    genai = None
-    GENAI_AVAILABLE = False
-
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-
-st.set_page_config(
-    page_title="Cây cà-lem của 2 anh zai",
-    page_icon="🍨",
-    layout="wide",
-)
-
-# --- CSS TƯƠNG PHẢN CAO & ĐỒNG NHẤT KÍCH THƯỚC CARD ---
+# ==================== CSS PASTEL ====================
 st.markdown(
     """
     <style>
         .stApp {
-            background: #fff7f9 !important;
-            color: #1f171a !important;
+            background: linear-gradient(180deg, #FFF1F4 0%, #FFF9F5 32%, #FFFBEB 100%);
+            color: #4A2C2A;
         }
-        .stApp p, .stApp span, .stApp label, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
-            color: #1f171a;
+        .hero-box {
+            background: linear-gradient(135deg, #FFE0E7 0%, #FFF9F5 55%, #FEF3C7 100%);
+            border: 1px solid #FFC2D1;
+            border-radius: 28px;
+            padding: 28px 32px;
+            box-shadow: 0 12px 30px rgba(242, 76, 124, 0.08);
         }
-        .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"] {
-            color: #1f171a !important;
-        }
-        .stApp .stTextInput input,
-        .stApp .stTextArea textarea,
-        .stApp .stNumberInput input,
-        .stApp .stSelectbox div[data-baseweb="select"] > div {
-            background-color: #ffffff !important;
-            color: #1f171a !important;
-            border: 1.5px solid #e5b8c5 !important;
-            border-radius: 10px !important;
-        }
-        .stApp .stRadio label, .stApp .stCheckbox label {
-            color: #1f171a !important;
-            font-weight: 600 !important;
-        }
-        .stApp button[data-baseweb="tab"] {
-            color: #4a353c !important;
-            font-weight: 700 !important;
-        }
-        .stApp button[data-baseweb="tab"][aria-selected="true"] {
-            color: #c9185b !important;
-        }
-
-        .shop-banner {
-            position: relative;
-            border-radius: 20px;
-            overflow: hidden;
-            border: 2px solid #f2c4d1;
-            margin-bottom: 14px;
-            box-shadow: 0 10px 28px rgba(201, 24, 91, 0.12);
-        }
-        .shop-banner img {
-            width: 100%;
-            height: 300px;
-            object-fit: cover;
-            display: block;
-        }
-        .banner-overlay {
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(90deg, rgba(25, 13, 18, 0.85) 0%, rgba(25, 13, 18, 0.55) 55%, rgba(25, 13, 18, 0.15) 100%);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 28px 34px;
-        }
-        .banner-badge {
+        .hero-badge {
             display: inline-block;
-            width: fit-content;
-            background: #ff4d8d;
-            color: #ffffff !important;
-            font-size: 12px;
-            font-weight: 800;
-            padding: 5px 12px;
+            background: #FFFFFF;
+            color: #D6336C;
+            border: 1px solid #FFC2D1;
             border-radius: 999px;
-            margin-bottom: 10px;
-        }
-        .banner-title {
-            color: #ffffff !important;
-            font-size: 36px;
-            font-weight: 900;
-            line-height: 1.15;
-            margin: 0 0 8px 0;
-        }
-        .banner-sub {
-            color: #ffeef3 !important;
-            font-size: 15px;
-            max-width: 620px;
-            margin: 0;
-        }
-
-        .promo-bar {
-            background: linear-gradient(90deg, #ff75a0 0%, #ffa6c1 55%, #ffe0a3 100%);
-            color: #241016 !important;
-            font-weight: 800;
-            text-align: center;
-            padding: 11px 16px;
-            border-radius: 12px;
-            margin: 8px 0 18px 0;
-            font-size: 14px;
-            border: 1px solid #f09bb4;
-        }
-
-        .menu-card {
-            background: #ffffff;
-            border: 1.5px solid #ecc6d1;
-            border-radius: 16px;
-            padding: 12px;
-            margin-bottom: 6px;
-            box-shadow: 0 6px 18px rgba(31, 23, 26, 0.05);
-        }
-        .menu-img {
-            width: 100%;
-            height: 190px;
-            object-fit: cover;
-            border-radius: 12px;
-            display: block;
-            background: #fde8ef;
-        }
-        .menu-title {
-            color: #1f171a !important;
-            font-size: 17px;
-            font-weight: 800;
-            margin: 10px 0 2px 0;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .menu-meta {
-            color: #8c2d50 !important;
+            padding: 5px 14px;
             font-size: 12px;
             font-weight: 700;
-            margin-bottom: 4px;
+            margin-bottom: 10px;
         }
-        .menu-desc {
-            color: #4a3b40 !important;
+        .promo-strip {
+            background: linear-gradient(90deg, #FFC2D1 0%, #FFE0E7 50%, #FEF3C7 100%);
+            border-radius: 16px;
+            padding: 12px 18px;
+            text-align: center;
+            font-weight: 700;
+            color: #4A2C2A;
+            margin: 14px 0 22px 0;
+            border: 1px solid #FFB3C6;
+        }
+        .product-card {
+            background: #FFFFFF;
+            border: 1px solid #FFE0E7;
+            border-radius: 22px;
+            padding: 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 6px 18px rgba(74, 44, 42, 0.04);
+        }
+        .product-title {
+            font-weight: 700;
+            font-size: 16px;
+            color: #4A2C2A;
+            margin: 8px 0 4px 0;
+        }
+        .product-desc {
             font-size: 13px;
-            line-height: 1.4;
-            height: 36px;
-            overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            margin-bottom: 8px;
+            color: rgba(74, 44, 42, 0.72);
+            min-height: 38px;
         }
-        .price-tag {
-            color: #c9185b !important;
-            font-size: 19px;
-            font-weight: 900;
+        .product-price {
+            font-size: 18px;
+            font-weight: 800;
+            color: #D6336C;
+            margin: 6px 0 8px 0;
         }
-
-        .invoice-box {
-            background: #ffffff;
-            border: 2px dashed #d6336c;
-            border-radius: 12px;
-            padding: 18px;
-            font-family: 'Courier New', monospace;
-            white-space: pre-wrap;
-            color: #1a1a1a !important;
-            font-size: 13px;
-            line-height: 1.5;
+        .pill-tag {
+            display: inline-block;
+            background: #FFF1F4;
+            color: #D6336C;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 999px;
+            margin-right: 6px;
         }
-
-        div.stButton > button[kind="primary"],
-        div[data-testid="stFormSubmitButton"] > button {
-            background: linear-gradient(90deg, #e62e6d, #c9185b) !important;
-            border: none !important;
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            border-radius: 10px !important;
-        }
-        div.stButton > button[kind="secondary"] {
-            background: #ffffff !important;
-            color: #1f171a !important;
-            border: 1.5px solid #d9a7b6 !important;
-            border-radius: 10px !important;
-            font-weight: 700 !important;
+        div.stButton > button {
+            border-radius: 999px;
+            font-weight: 700;
         }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-BANNER_IMG = "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=1400&q=80"
-FALLBACK_IMG = "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=800&q=80"
 
-# --- DỮ LIỆU 9 MÓN KEM ---
-PRODUCTS = [
-    {
-        "id": "strawberry",
-        "name": "Kem Dâu Tây Đà Lạt",
-        "category": "Kem Trái Cây",
-        "rating": "4.9",
-        "price_1": 35000,
-        "price_2": 62000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=800&q=80",
-        "desc": "Dâu tươi Đà Lạt xay mịn, vị chua ngọt dịu nhẹ.",
-    },
-    {
-        "id": "matcha",
-        "name": "Gelato Matcha Nhật Bản",
-        "category": "Kem Gelato Ý",
-        "rating": "4.8",
-        "price_1": 38000,
-        "price_2": 68000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1505394033641-40c6ad1178d7?auto=format&fit=crop&w=800&q=80",
-        "desc": "Trà xanh Uji nguyên chất, hậu vị chát thanh.",
-    },
-    {
-        "id": "durian",
-        "name": "Kem Bơ Sầu Riêng Đặc Biệt",
-        "category": "Kem Ly Đặc Biệt",
-        "rating": "5.0",
-        "price_1": 45000,
-        "price_2": 80000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=800&q=80",
-        "desc": "Bơ sáp béo ngậy kết hợp sầu riêng Ri6 thơm lừng.",
-    },
-    {
-        "id": "choco",
-        "name": "Chocolate Bỉ Phô Mai",
-        "category": "Bánh Kem Lạnh",
-        "rating": "4.9",
-        "price_1": 39000,
-        "price_2": 70000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=800&q=80",
-        "desc": "Socola đen 70% kèm lớp kem phô mai mát lạnh.",
-    },
-    {
-        "id": "mango",
-        "name": "Sorbet Xoài Cát Hòa Lộc",
-        "category": "Kem Trái Cây",
-        "rating": "4.8",
-        "price_1": 34000,
-        "price_2": 60000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1501443762994-82bd47bb89a7?auto=format&fit=crop&w=800&q=80",
-        "desc": "100% xoài chín tự nhiên, giải nhiệt cực nhanh.",
-    },
-    {
-        "id": "vanilla",
-        "name": "Gelato Vani Madagascar",
-        "category": "Kem Gelato Ý",
-        "rating": "4.7",
-        "price_1": 35000,
-        "price_2": 62000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1560008581-09826d1de69e?auto=format&fit=crop&w=800&q=80",
-        "desc": "Hạt vani thật, thơm dịu và dẻo mịn chuẩn Ý.",
-    },
-    {
-        "id": "coconut",
-        "name": "Kem Dừa Non Bến Tre",
-        "category": "Kem Ly Đặc Biệt",
-        "rating": "4.9",
-        "price_1": 39000,
-        "price_2": 69000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1516559828984-fb3b99548b21?auto=format&fit=crop&w=800&q=80",
-        "desc": "Nước cốt dừa tươi béo thơm kèm cơm dừa non.",
-    },
-    {
-        "id": "tiramisu",
-        "name": "Bánh Kem Lạnh Tiramisu",
-        "category": "Bánh Kem Lạnh",
-        "rating": "4.9",
-        "price_1": 44000,
-        "price_2": 79000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=800&q=80",
-        "desc": "Hương espresso đậm đà cùng phô mai Mascarpone.",
-    },
-    {
-        "id": "topping",
-        "name": "Combo Topping & Bánh Ốc Quế",
-        "category": "Topping",
-        "rating": "4.9",
-        "price_1": 29000,
-        "price_2": 52000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80",
-        "desc": "Waffle giòn, trân châu trắng, sốt dâu và hạnh nhân.",
-    },
-]
-
-CATEGORIES = [
-    "Tất cả",
-    "Kem Gelato Ý",
-    "Kem Trái Cây",
-    "Kem Ly Đặc Biệt",
-    "Bánh Kem Lạnh",
-    "Topping",
-]
-
-
-def load_gemini_api_key() -> str:
-    try:
-        if "GEMINI_API_KEY" in st.secrets and str(st.secrets["GEMINI_API_KEY"]).strip():
-            return str(st.secrets["GEMINI_API_KEY"]).strip()
-    except Exception:
-        pass
-    return os.getenv("GEMINI_API_KEY", "").strip()
-
-
-# --- SESSION STATE ---
-if "cart" not in st.session_state:
-    st.session_state.cart = []
-if "coupon_applied" not in st.session_state:
-    st.session_state.coupon_applied = False
-if "last_invoice" not in st.session_state:
-    st.session_state.last_invoice = None
-if "orders" not in st.session_state:
-    st.session_state.orders = []
-if "GEMINI_API_KEY" not in st.session_state:
-    st.session_state.GEMINI_API_KEY = load_gemini_api_key()
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = [
-        {
-            "role": "assistant",
-            "content": "Chào bạn! Mình là trợ lý của **Cây cà-lem của 2 anh zai**. Bạn muốn gợi ý vị kem, giá, combo hay mã **KEM29K** thì nhập câu hỏi rồi bấm **Hỏi** nhé!",
-        }
-    ]
-
-
-def format_vnd(amount: int) -> str:
-    return f"{amount:,.0f}đ".replace(",", ".")
-
-
-def add_to_cart(product: dict, size: str, unit_price: int):
-    key = f"{product['id']}_{size}"
+def add_to_cart(product: dict, size_choice: str, price: int) -> None:
     for item in st.session_state.cart:
-        if item["key"] == key:
+        if item["id"] == product["id"] and item["size"] == size_choice:
             item["qty"] += 1
             return
     st.session_state.cart.append(
         {
-            "key": key,
+            "id": product["id"],
             "name": product["name"],
-            "size": size,
-            "unit_price": unit_price,
+            "size": size_choice,
+            "price": price,
             "qty": 1,
+            "image": product["image"],
         }
     )
 
 
-def build_menu_context() -> str:
-    lines = []
-    for p in PRODUCTS:
-        tag = " (có ưu đãi 29K cho 1 viên)" if p["promo_29k"] else ""
-        lines.append(
-            f"- {p['name']} [{p['category']}]: 1 viên {format_vnd(p['price_1'])}, "
-            f"2 viên {format_vnd(p['price_2'])}{tag}. Mô tả: {p['desc']}"
-        )
-    return "\n".join(lines)
+def build_store_context() -> str:
+    menu_lines = [
+        f"- {p['name']} ({p['category']}): {format_vnd(p['price1'])} / {format_vnd(p['price2'])} — {p['desc']}"
+        for p in PRODUCTS
+    ]
+    if st.session_state.cart:
+        cart_lines = [
+            f"- {c['name']} ({c['size']}) x{c['qty']} = {format_vnd(c['price'] * c['qty'])}"
+            for c in st.session_state.cart
+        ]
+    else:
+        cart_lines = ["- Giỏ hàng đang trống"]
 
-
-def ask_gemini_chatbot(question: str, api_key: str) -> str:
-    if not GENAI_AVAILABLE or genai is None:
-        return (
-            "Thiếu thư viện `google-genai`. Hãy push `requirements.txt` lên GitHub "
-            "rồi bấm **Manage app → Reboot app**."
-        )
-
-    key = (api_key or "").strip()
-    if not key:
-        return "Chưa có `GEMINI_API_KEY` trong Secrets hoặc sidebar."
-
-    system_instruction = (
-        "Bạn là nhân viên tư vấn thân thiện của quán 'Cây cà-lem của 2 anh zai'. "
-        "Hãy trả lời ngắn gọn, rõ ràng bằng tiếng Việt dựa trên thực đơn sau:\n"
-        f"{build_menu_context()}\n"
-        "Khuyến mãi: Đồng giá 29K (14:00-17:00), mã KEM29K giảm 15%, miễn phí giao đá khô từ 100.000đ (dưới 100k phí 15.000đ). "
-        "Hotline: 1900 6789."
+    return (
+        "Bạn là nhân viên tư vấn thân thiện của quán 'Cây Cà-Lem Của 2 Anh Zai' "
+        "(Gelato thủ công, giao đá khô 15 phút, giờ vàng đồng giá 29K: 14:00-17:00, "
+        "mã giảm giá 15%: 2ANHZAI hoặc KEM29K, hotline: 1900 6789).\n"
+        "Trả lời ngắn gọn, tự nhiên bằng tiếng Việt. Nếu khách muốn thêm món vào giỏ, "
+        "hãy gợi ý rõ tên món và quy cách.\n\n"
+        "THỰC ĐƠN:\n" + "\n".join(menu_lines) + "\n\n"
+        "GIỎ HÀNG HIỆN TẠI:\n" + "\n".join(cart_lines)
     )
 
-    contents = []
-    for msg in st.session_state.chat_history[-6:]:
-        role = "user" if msg["role"] == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": msg["content"]}]})
-    contents.append({"role": "user", "parts": [{"text": question}]})
 
-    use_vertex = key.startswith("AQ.")
-    try:
-        client = genai.Client(vertexai=True, api_key=key) if use_vertex else genai.Client(api_key=key)
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=contents,
-            config={"system_instruction": system_instruction},
+def ask_gemini(prompt: str, api_key: str) -> str:
+    client = genai.Client(api_key=api_key)
+    history_contents = []
+    for m in st.session_state.chat_messages[-8:]:
+        role = "user" if m["role"] == "user" else "model"
+        history_contents.append(
+            types.Content(role=role, parts=[types.Part.from_text(text=m["content"])])
         )
-        return (response.text or "Mình chưa nhận được phản hồi, bạn thử hỏi lại nhé.").strip()
-    except Exception as exc:
-        return f"Lỗi gọi Gemini ({GEMINI_MODEL}): {exc}"
+    history_contents.append(
+        types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
+    )
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=history_contents,
+        config=types.GenerateContentConfig(
+            system_instruction=build_store_context(),
+            temperature=0.7,
+        ),
+    )
+    return response.text or "Mình chưa nhận được phản hồi, bạn thử lại nhé!"
 
 
-def submit_chat_question(question: str):
-    q = (question or "").strip()
-    if not q:
-        st.warning("Vui lòng nhập câu hỏi trước khi bấm **Hỏi**.")
-        return
-    st.session_state.chat_history.append({"role": "user", "content": q})
-    answer = ask_gemini_chatbot(q, st.session_state.GEMINI_API_KEY)
-    st.session_state.chat_history.append({"role": "assistant", "content": answer})
+def try_auto_add_from_chat(user_text: str) -> str | None:
+    lower = user_text.lower()
+    if not any(k in lower for k in ["thêm", "đặt", "cho mình", "lấy"]):
+        return None
+    for p in PRODUCTS:
+        if p["name"].lower() in lower or any(
+            kw in lower for kw in p["name"].lower().split()[1:3] if len(kw) > 3
+        ):
+            is_two = bool(re.search(r"\b(2\s*viên|2\s*lát|phần\s*lớn|size\s*l)\b", lower))
+            lbl1, lbl2 = size_labels(p["category"])
+            chosen = lbl2 if is_two else lbl1
+            price = p["price2"] if is_two else p["price1"]
+            add_to_cart(p, chosen, price)
+            return f"Đã tự thêm **{p['name']}** ({chosen}) vào giỏ hàng!"
+    return None
 
 
-def build_invoice_text(
-    order_id: str,
-    customer: str,
-    phone: str,
-    address: str,
-    note: str,
-    items: list,
-    subtotal: int,
-    discount: int,
-    shipping: int,
-    total: int,
-) -> str:
-    now_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-    lines = [
-        "==========================================",
-        "      CÂY CÀ-LEM CỦA 2 ANH ZAI            ",
-        "   128 Nguyễn Huệ, Quận 1, TP.HCM         ",
-        "         Hotline: 1900 6789               ",
-        "==========================================",
-        f"Mã hóa đơn : {order_id}",
-        f"Ngày giờ   : {now_str}",
-        f"Khách hàng : {customer}",
-        f"SĐT        : {phone}",
-        f"Địa chỉ    : {address}",
-    ]
-    if note:
-        lines.append(f"Ghi chú    : {note}")
-    lines.extend([
-        "------------------------------------------",
-        "SẢN PHẨM",
-    ])
-    for idx, item in enumerate(items, 1):
-        line_total = item["unit_price"] * item["qty"]
-        lines.append(f"{idx}. {item['name']} ({item['size']})")
-        lines.append(f"   {item['qty']} x {format_vnd(item['unit_price'])} = {format_vnd(line_total)}")
-    lines.extend([
-        "------------------------------------------",
-        f"Tạm tính          : {format_vnd(subtotal)}",
-        f"Giảm giá (KEM29K) : -{format_vnd(discount)}",
-        f"Phí giao đá khô   : {format_vnd(shipping)}",
-        "==========================================",
-        f"TỔNG THANH TOÁN   : {format_vnd(total)}",
-        "==========================================",
-        "   Cảm ơn bạn đã ủng hộ 2 anh zai!        ",
-    ])
-    return "\n".join(lines)
-
-
-# --- SIDEBAR ---
+# ==================== SIDEBAR: GIỎ HÀNG & CHATBOT GEMINI AI ====================
 with st.sidebar:
-    st.markdown("### ⚙️ Cấu hình Gemini")
+    st.markdown("### 🛒 Giỏ Hàng Của Bạn")
+
+    if st.session_state.user_name:
+        st.caption(f"Thành viên: **{st.session_state.user_name}**")
+    with st.expander("👤 Đăng nhập thành viên"):
+        name_input = st.text_input("Tên hoặc SĐT", value=st.session_state.user_name)
+        if st.button("Lưu thông tin", use_container_width=True):
+            st.session_state.user_name = name_input.strip()
+            st.rerun()
+
+    subtotal = 0
+    if not st.session_state.cart:
+        st.info("Giỏ hàng đang trống. Hãy chọn kem ở thực đơn nhé!")
+    else:
+        for idx, item in enumerate(list(st.session_state.cart)):
+            line_total = item["price"] * item["qty"]
+            subtotal += line_total
+            c1, c2, c3, c4 = st.columns([3, 1, 1, 1])
+            with c1:
+                st.markdown(f"**{item['name']}**")
+                st.caption(f"{item['size']} · {format_vnd(line_total)}")
+            with c2:
+                if st.button("−", key=f"dec_{idx}"):
+                    if item["qty"] > 1:
+                        st.session_state.cart[idx]["qty"] -= 1
+                    else:
+                        st.session_state.cart.pop(idx)
+                    st.rerun()
+            with c3:
+                st.write(item["qty"])
+            with c4:
+                if st.button("+", key=f"inc_{idx}"):
+                    st.session_state.cart[idx]["qty"] += 1
+                    st.rerun()
+
+    promo_input = st.text_input(
+        "Mã giảm giá",
+        value=st.session_state.promo_code,
+        placeholder="2ANHZAI hoặc KEM29K",
+    ).strip().upper()
+    if st.button("Áp dụng mã", use_container_width=True):
+        if promo_input in PROMO_CODES:
+            st.session_state.promo_code = promo_input
+            st.success(f"Áp dụng {promo_input} (-15%)!")
+        else:
+            st.session_state.promo_code = ""
+            st.error("Mã không hợp lệ. Thử 2ANHZAI hoặc KEM29K.")
+
+    discount_rate = PROMO_CODES.get(st.session_state.promo_code, 0.0)
+    discount_amount = int(round(subtotal * discount_rate))
+    total_amount = subtotal - discount_amount
+
+    st.markdown(f"- Tạm tính: **{format_vnd(subtotal)}**")
+    if discount_amount > 0:
+        st.markdown(f"- Giảm giá ({st.session_state.promo_code}): **-{format_vnd(discount_amount)}**")
+    st.markdown(f"### Tổng: :red[{format_vnd(total_amount)}]")
+
+    customer_phone = st.text_input("SĐT / Địa chỉ giao", placeholder="09xx... - Q.1, TP.HCM")
+    if st.button("Đặt Hàng Ngay", type="primary", use_container_width=True, disabled=not st.session_state.cart):
+        order_code = f"ZAI{datetime.now().strftime('%H%M%S')}"
+        st.session_state.orders.insert(
+            0,
+            {
+                "code": order_code,
+                "total": total_amount,
+                "phone": customer_phone or "Khách tại quầy",
+                "items": len(st.session_state.cart),
+            },
+        )
+        st.session_state.cart = []
+        st.session_state.promo_code = ""
+        st.balloons()
+        st.success(f"Đặt hàng thành công! Mã đơn: **{order_code}**")
+
+    if st.session_state.orders:
+        with st.expander(f"📦 Đơn đã đặt ({len(st.session_state.orders)})"):
+            for o in st.session_state.orders[:5]:
+                st.caption(f"**#{o['code']}** · {o['items']} món · {format_vnd(o['total'])} · {o['phone']}")
+
+    st.divider()
+
+    # ==================== CHATBOT GEMINI AI ====================
+    st.markdown("### ✨ Chatbot Gemini AI")
     st.caption(f"Model: `{GEMINI_MODEL}`")
-    if not GENAI_AVAILABLE:
-        st.error("Chưa cài `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app.")
-    st.session_state.GEMINI_API_KEY = st.text_input(
-        "GEMINI_API_KEY",
-        value=st.session_state.GEMINI_API_KEY,
+    env_key = os.getenv("GEMINI_API_KEY", "")
+    api_key = st.text_input(
+        "Gemini API Key",
+        value=env_key,
         type="password",
-    ).strip()
+        placeholder="Dán AIza... hoặc đặt GEMINI_API_KEY",
+    )
+
+    chat_box = st.container(height=280)
+    with chat_box:
+        for msg in st.session_state.chat_messages:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
     if st.button("Xóa lịch sử chat", use_container_width=True):
-        st.session_state.chat_history = st.session_state.chat_history[:1]
+        st.session_state.chat_messages = st.session_state.chat_messages[:1]
         st.rerun()
 
-# --- HEADER ---
-total_qty = sum(item["qty"] for item in st.session_state.cart)
-h1, h2 = st.columns([4, 1], vertical_alignment="center")
-with h1:
-    st.markdown("## 🍨 Cây cà-lem của 2 anh zai")
-    st.caption("Gelato & kem tươi thủ công • Giao đá khô giữ lạnh 15 phút • Hotline: 1900 6789")
-with h2:
-    st.metric("Giỏ hàng", f"{total_qty} món")
+    user_prompt = st.chat_input("Hỏi vị kem, combo, hoặc gõ 'thêm kem dâu'...")
+    if user_prompt:
+        st.session_state.chat_messages.append({"role": "user", "content": user_prompt})
+        auto_note = try_auto_add_from_chat(user_prompt)
 
-# --- BANNER CHÍNH ---
+        if not api_key:
+            reply = (
+                (auto_note + "\n\n" if auto_note else "")
+                + "Bạn chưa nhập **Gemini API Key** nên mình chưa gọi Gemini AI được. "
+                "Gợi ý nhanh: **Kem Dâu Tây Đà Lạt** (35.000đ) hoặc **Kem Bơ Sầu Riêng** (45.000đ), "
+                "nhớ áp mã **2ANHZAI** giảm 15% nhé!"
+            )
+        else:
+            try:
+                ai_reply = ask_gemini(user_prompt, api_key)
+                reply = (auto_note + "\n\n" if auto_note else "") + ai_reply
+            except Exception as exc:
+                reply = f"Lỗi gọi Gemini AI (`{GEMINI_MODEL}`): `{exc}`"
+
+        st.session_state.chat_messages.append({"role": "assistant", "content": reply})
+        st.rerun()
+
+
+# ==================== HEADER & HERO ====================
+col_h1, col_h2 = st.columns([3, 1])
+with col_h1:
+    st.markdown("## 🍦 CÂY CÀ-LEM CỦA 2 ANH ZAI")
+    st.caption("Artisanal Gelato & Sweets · Giao đá khô mát lạnh 15 phút · Hotline: 1900 6789")
+with col_h2:
+    search_query = st.text_input("Tìm vị kem", placeholder="Dâu, Matcha, Sầu riêng...", label_visibility="collapsed")
+
 st.markdown(
-    f"""
-    <div class="shop-banner">
-        <img src="{BANNER_IMG}" onerror="this.src='{FALLBACK_IMG}';" alt="Banner Cây cà-lem của 2 anh zai">
-        <div class="banner-overlay">
-            <span class="banner-badge">🍨 MÁT LẠNH TỪNG MUỖNG • THỦ CÔNG MỖI NGÀY</span>
-            <h1 class="banner-title">Cây cà-lem của 2 anh zai</h1>
-            <p class="banner-sub">9 vị kem gelato, trái cây tươi, bánh kem lạnh &amp; topping. Đóng gói đá khô giữ lạnh giao tận nơi.</p>
-        </div>
+    """
+    <div class="hero-box">
+        <div class="hero-badge">✨ KEM Ý THỦ CÔNG - 100% TỰ NHIÊN</div>
+        <h1 style="margin:0; font-size:2.1rem; color:#4A2C2A;">
+            NGỌT NGÀO TỪNG MUỖNG, <span style="color:#F24C7C;">MÁT LẠNH TỪNG GIÂY!</span>
+        </h1>
+        <p style="margin:10px 0 0 0; font-size:1rem; color:rgba(74,44,42,0.8);">
+            Gelato thủ công từ trái cây tươi nguyên chất, ít ngọt, không chất bảo quản.
+            Hỏi <b>Chatbot Gemini AI</b> ở thanh bên để chọn vị hợp khẩu vị hoặc thêm món nhanh.
+        </p>
+    </div>
+    <div class="promo-strip">
+        🍦 ĐỒNG GIÁ 29K · Giờ vàng 14:00 - 17:00 · Mã <b>2ANHZAI</b> giảm 15%
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    '<div class="promo-bar">🔥 ĐỒNG GIÁ 29K (14:00 - 17:00) &nbsp;|&nbsp; Mã <u>KEM29K</u> giảm 15% &nbsp;|&nbsp; Freeship đá khô từ 100.000đ</div>',
-    unsafe_allow_html=True,
-)
-
-# --- TABS CHÍNH ---
-tab_menu, tab_cart, tab_invoice, tab_chat = st.tabs([
-    f"🍨 Thực Đơn ({len(PRODUCTS)} món)",
-    f"🛒 Giỏ Hàng & Thanh Toán ({total_qty})",
-    "🧾 Hóa Đơn",
-    "🤖 Chatbot Gemini",
-])
-
-# ==================== TAB 1: THỰC ĐƠN ====================
-with tab_menu:
-    c_search, c_cat, c_promo = st.columns([2.2, 2.0, 1.0], vertical_alignment="center")
-    with c_search:
-        search_query = st.text_input("Tìm kiếm", placeholder="Tìm tên vị kem (VD: dâu, matcha, dừa...)", label_visibility="collapsed")
-    with c_cat:
-        selected_cat = st.selectbox("Danh mục", CATEGORIES, label_visibility="collapsed")
-    with c_promo:
-        promo_only = st.checkbox("Chỉ lọc vị 29K", value=False)
-
-    filtered = [
-        p
-        for p in PRODUCTS
-        if (selected_cat == "Tất cả" or p["category"] == selected_cat)
-        and (not promo_only or p["promo_29k"])
-        and (
-            not search_query.strip()
-            or search_query.lower() in p["name"].lower()
-            or search_query.lower() in p["desc"].lower()
-        )
-    ]
-
-    if not filtered:
-        st.info("Không tìm thấy món kem phù hợp. Hãy thử đổi bộ lọc hoặc xóa từ khóa.")
-    else:
-        for row_start in range(0, len(filtered), 3):
-            cols = st.columns(3)
-            for col_idx, product in enumerate(filtered[row_start : row_start + 3]):
-                with cols[col_idx]:
-                    size_choice = st.radio(
-                        "Quy cách",
-                        ["1 viên", "2 viên"],
-                        horizontal=True,
-                        key=f"size_{product['id']}",
-                        label_visibility="collapsed",
-                    )
-                    unit_price = product["price_1"] if size_choice == "1 viên" else product["price_2"]
-                    if promo_only and product["promo_29k"] and size_choice == "1 viên":
-                        unit_price = 29000
-
-                    st.markdown(
-                        f"""
-                        <div class="menu-card">
-                            <img class="menu-img" src="{product['image']}" onerror="this.src='{FALLBACK_IMG}';" alt="{product['name']}">
-                            <div class="menu-meta">{product['category']} · ⭐ {product['rating']}</div>
-                            <div class="menu-title">{product['name']}</div>
-                            <div class="menu-desc">{product['desc']}</div>
-                            <div class="price-tag">{format_vnd(unit_price)}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                    if st.button("Thêm vào giỏ", key=f"add_{product['id']}", type="primary", use_container_width=True):
-                        add_to_cart(product, size_choice, unit_price)
-                        st.toast(f"Đã thêm {product['name']} ({size_choice})")
-                        st.rerun()
-
-# ==================== TAB 2: GIỎ HÀNG & THANH TOÁN ====================
-with tab_cart:
-    if not st.session_state.cart:
-        st.info("Giỏ hàng đang trống. Hãy chọn món ở tab **Thực Đơn**.")
-    else:
-        left_col, right_col = st.columns([1.35, 1], gap="large")
-
-        with left_col:
-            st.subheader("Danh sách món đã chọn")
-            subtotal = 0
-            for i, item in enumerate(st.session_state.cart):
-                line_total = item["unit_price"] * item["qty"]
-                subtotal += line_total
-                with st.container(border=True):
-                    c1, c2, c3, c4 = st.columns([3.3, 1.5, 1.7, 0.8], vertical_alignment="center")
-                    c1.markdown(f"**{item['name']}**  \n{item['size']} • {format_vnd(item['unit_price'])}")
-                    new_qty = c2.number_input(
-                        "Số lượng",
-                        min_value=0,
-                        max_value=50,
-                        value=item["qty"],
-                        key=f"qty_{item['key']}",
-                        label_visibility="collapsed",
-                    )
-                    if new_qty != item["qty"]:
-                        if new_qty == 0:
-                            st.session_state.cart.pop(i)
-                        else:
-                            item["qty"] = new_qty
-                        st.rerun()
-                    c3.markdown(f"**{format_vnd(line_total)}**")
-                    if c4.button("✕", key=f"rm_{item['key']}"):
-                        st.session_state.cart.pop(i)
-                        st.rerun()
-
-            m1, m2 = st.columns([2.2, 1], vertical_alignment="bottom")
-            with m1:
-                coupon_input = st.text_input(
-                    "Mã giảm giá (thử: KEM29K)",
-                    value="KEM29K" if st.session_state.coupon_applied else "",
-                )
-            with m2:
-                if st.button("Áp dụng mã", use_container_width=True):
-                    if coupon_input.strip().upper() == "KEM29K":
-                        st.session_state.coupon_applied = True
-                        st.success("Đã áp dụng mã KEM29K (-15%).")
-                    else:
-                        st.session_state.coupon_applied = False
-                        st.error("Mã không hợp lệ.")
-
-        with right_col:
-            st.subheader("Địa chỉ giao hàng & Thanh toán")
-            discount = int(subtotal * 0.15) if st.session_state.coupon_applied else 0
-            shipping = 0 if subtotal >= 100000 else 15000
-            total = max(0, subtotal - discount + shipping)
-
-            with st.form("checkout_form"):
-                customer_name = st.text_input("Họ và tên *", placeholder="VD: Nguyễn Minh Anh")
-                customer_phone = st.text_input("Số điện thoại *", placeholder="VD: 0901234567")
-                customer_address = st.text_area("Địa chỉ giao hàng chi tiết *", placeholder="Số nhà, đường, phường/xã, quận/huyện...")
-                order_note = st.text_input("Ghi chú", placeholder="VD: Thêm đá khô, kèm muỗng")
-
-                st.divider()
-                st.write(f"Tạm tính: **{format_vnd(subtotal)}**")
-                st.write(f"Giảm giá: **-{format_vnd(discount)}**")
-                st.write(f"Phí giao đá khô: **{format_vnd(shipping)}**")
-                st.markdown(f"### Tổng thanh toán: {format_vnd(total)}")
-
-                submitted = st.form_submit_button("Thanh toán & In hóa đơn", use_container_width=True)
-                if submitted:
-                    if not customer_name.strip() or not customer_phone.strip() or not customer_address.strip():
-                        st.warning("Vui lòng nhập đầy đủ Họ tên, Số điện thoại và Địa chỉ giao hàng.")
-                    else:
-                        order_id = f"CL2A-{datetime.now().strftime('%H%M%S')}"
-                        invoice_text = build_invoice_text(
-                            order_id=order_id,
-                            customer=customer_name.strip(),
-                            phone=customer_phone.strip(),
-                            address=customer_address.strip(),
-                            note=order_note.strip(),
-                            items=list(st.session_state.cart),
-                            subtotal=subtotal,
-                            discount=discount,
-                            shipping=shipping,
-                            total=total,
-                        )
-                        st.session_state.last_invoice = {"order_id": order_id, "text": invoice_text}
-                        st.session_state.orders.append(st.session_state.last_invoice)
-                        st.session_state.cart = []
-                        st.session_state.coupon_applied = False
-                        st.success(f"Đã tạo hóa đơn **{order_id}**. Mở tab **Hóa Đơn** để xem và tải in.")
-
-# ==================== TAB 3: HÓA ĐƠN ====================
-with tab_invoice:
-    if not st.session_state.last_invoice:
-        st.info("Chưa có hóa đơn nào. Hãy thanh toán ở tab **Giỏ Hàng & Thanh Toán**.")
-    else:
-        inv = st.session_state.last_invoice
-        st.success(f"Hóa đơn **{inv['order_id']}**")
-        st.markdown(f"<div class='invoice-box'>{inv['text']}</div>", unsafe_allow_html=True)
-        st.download_button(
-            label="🖨️ Tải hóa đơn để in (.txt)",
-            data=inv["text"].encode("utf-8"),
-            file_name=f"hoa_don_{inv['order_id']}.txt",
-            mime="text/plain",
-            type="primary",
-        )
-
-# ==================== TAB 4: CHATBOT GEMINI (1 CHỖ DUY NHẤT) ====================
-with tab_chat:
-    st.subheader(f"Tư vấn cùng Gemini (`{GEMINI_MODEL}`)")
-    if not GENAI_AVAILABLE:
-        st.warning("Môi trường hiện tại thiếu `google-genai`. Hãy push `requirements.txt` lên GitHub rồi bấm **Manage app → Reboot app**.")
-    q_col, b_col = st.columns([5, 1], vertical_alignment="bottom")
-    with q_col:
-        chat_question = st.text_input(
-            "Nhập câu hỏi",
-            placeholder="VD: Gợi ý 2 vị kem cho người thích chua ngọt, tổng khoảng 80k...",
-            label_visibility="collapsed",
-            key="tab_chat_input",
-        )
-    with b_col:
-        if st.button("Hỏi", type="primary", use_container_width=True, key="tab_chat_ask_btn"):
-            submit_chat_question(chat_question)
+# ==================== BỘ LỌC DANH MỤC ====================
+cat_cols = st.columns(len(CATEGORIES))
+for i, cat in enumerate(CATEGORIES):
+    with cat_cols[i]:
+        btn_type = "primary" if st.session_state.active_category == cat else "secondary"
+        if st.button(cat, key=f"cat_{cat}", type=btn_type, use_container_width=True):
+            st.session_state.active_category = cat
             st.rerun()
 
-    st.divider()
-    for msg in st.session_state.chat_history:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+st.markdown("### Vị Kem Được Yêu Thích Nhất")
+
+q = search_query.strip().lower()
+filtered = [
+    p
+    for p in PRODUCTS
+    if (st.session_state.active_category == "Tất cả" or p["category"] == st.session_state.active_category)
+    and (not q or q in p["name"].lower() or q in p["desc"].lower() or q in p["category"].lower())
+]
+
+if not filtered:
+    st.warning("Không tìm thấy vị kem phù hợp. Hãy thử từ khóa khác nhé!")
+else:
+    cols_per_row = 4
+    for row_start in range(0, len(filtered), cols_per_row):
+        row_items = filtered[row_start : row_start + cols_per_row]
+        grid_cols = st.columns(cols_per_row)
+        for idx, p in enumerate(row_items):
+            with grid_cols[idx]:
+                lbl1, lbl2 = size_labels(p["category"])
+                st.markdown('<div class="product-card">', unsafe_allow_html=True)
+                st.image(p["image"], use_container_width=True)
+
+                fav_icon = "♥" if p["id"] in st.session_state.favorites else "♡"
+                badge_html = f'<span class="pill-tag">{p["badge"]}</span>' if p["badge"] else ""
+                st.markdown(
+                    f'{badge_html}<span style="font-size:12px;font-weight:700;">⭐ {p["rating"]:.1f} ({p["reviews"]})</span>',
+                    unsafe_allow_html=True,
+                )
+                st.markdown(f'<div class="product-title">{p["name"]}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="product-desc">{p["desc"]}</div>', unsafe_allow_html=True)
+
+                size_choice = st.radio(
+                    "Quy cách",
+                    [lbl1, lbl2],
+                    horizontal=True,
+                    key=f"size_{p['id']}",
+                    label_visibility="collapsed",
+                )
+                chosen_price = p["price1"] if size_choice == lbl1 else p["price2"]
+                st.markdown(f'<div class="product-price">{format_vnd(chosen_price)}</div>', unsafe_allow_html=True)
+
+                c_add, c_fav = st.columns([4, 1])
+                with c_add:
+                    if st.button("Thêm Vào Giỏ", key=f"add_{p['id']}", type="primary", use_container_width=True):
+                        add_to_cart(p, size_choice, chosen_price)
+                        st.toast(f"Đã thêm {p['name']} ({size_choice})!")
+                        st.rerun()
+                with c_fav:
+                    if st.button(fav_icon, key=f"fav_{p['id']}", use_container_width=True):
+                        if p["id"] in st.session_state.favorites:
+                            st.session_state.favorites.remove(p["id"])
+                        else:
+                            st.session_state.favorites.add(p["id"])
+                        st.rerun()
+                st.markdown("</div>", unsafe_allow_html=True)
+
+# ==================== CAM KẾT & FOOTER ====================
+st.divider()
+k1, k2, k3, k4 = st.columns(4)
+k1.markdown("⚡ **Giao siêu tốc 15 phút**\n\nMiễn phí bán kính 3km")
+k2.markdown("🧊 **Đá khô chuyên dụng**\n\nGiữ lạnh tới tận tay")
+k3.markdown("🌿 **100% Tự nhiên**\n\nÍt ngọt, không chất bảo quản")
+k4.markdown("🎂 **Combo tiệc ngọt**\n\nƯu đãi hấp dẫn cho nhóm")
+
+st.caption("© 2026 Cây Cà-Lem Của 2 Anh Zai · CN 1: 125 Nguyễn Huệ, Q.1 · CN 2: 48 Phan Xích Long · CN 3: 88 Phạm Văn Thuận, Biên Hòa")
