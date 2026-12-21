@@ -2,8 +2,15 @@ import os
 import re
 from datetime import datetime
 import streamlit as st
-from google import genai
-from google.genai import types
+
+try:
+    from google import genai
+    from google.genai import types
+    GENAI_AVAILABLE = True
+except ImportError:
+    genai = None
+    types = None
+    GENAI_AVAILABLE = False
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
@@ -14,7 +21,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ==================== DỮ LIỆU THỰC ĐƠN ====================
 CATEGORIES = [
     "Tất cả",
     "Kem Gelato Ý",
@@ -141,80 +147,155 @@ def size_labels(category: str) -> tuple[str, str]:
     return "1 viên", "2 viên"
 
 
-# ==================== KHỞI TẠO SESSION STATE ====================
+def get_gemini_api_key() -> str:
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    try:
+        return str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+    except Exception:
+        return ""
+
+
 st.session_state.setdefault("active_category", "Tất cả")
 st.session_state.setdefault("cart", [])
 st.session_state.setdefault("favorites", set())
 st.session_state.setdefault("promo_code", "")
 st.session_state.setdefault("orders", [])
-st.session_state.setdefault("user_name", "")
+st.session_state.setdefault("user_name", "Khách hàng")
 st.session_state.setdefault(
     "chat_messages",
     [
         {
             "role": "assistant",
             "content": (
-                "Chào bạn! Mình là chatbot **Gemini AI** của **Cây Cà-Lem Của 2 Anh Zai**. "
-                "Bạn cần tư vấn vị kem ít ngọt, ghép combo 2 viên hay áp mã **2ANHZAI** giảm 15%?"
+                "Chào bạn! Mình là trợ lý **Gemini AI** của **Cây Cà-Lem Của 2 Anh Zai**. "
+                "Bạn muốn gợi ý vị kem ít ngọt, ghép combo hay thêm món vào giỏ?"
             ),
         }
     ],
 )
 
-# ==================== CSS PASTEL ====================
 st.markdown(
     """
     <style>
         .stApp {
-            background: linear-gradient(180deg, #FFF1F4 0%, #FFF9F5 32%, #FFFBEB 100%);
+            background: linear-gradient(180deg, #FFF7F9 0%, #FFFDF9 42%, #F6FCF9 100%);
             color: #4A2C2A;
         }
-        .hero-box {
-            background: linear-gradient(135deg, #FFE0E7 0%, #FFF9F5 55%, #FEF3C7 100%);
-            border: 1px solid #FFC2D1;
-            border-radius: 28px;
-            padding: 28px 32px;
-            box-shadow: 0 12px 30px rgba(242, 76, 124, 0.08);
+        /* Xóa chấm đen/nút tối ở nút Streamlit */
+        div.stButton > button[kind="secondary"] {
+            background: #FFFFFF !important;
+            color: #4A2C2A !important;
+            border: 1.5px solid #F3C6D3 !important;
+            border-radius: 999px !important;
+            font-weight: 700 !important;
         }
-        .hero-badge {
+        div.stButton > button[kind="secondary"]:hover {
+            background: #FFF0F4 !important;
+            border-color: #E76F95 !important;
+            color: #C92A65 !important;
+        }
+        div.stButton > button[kind="primary"] {
+            background: linear-gradient(135deg, #F4729B 0%, #E14B7B 100%) !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 999px !important;
+            font-weight: 700 !important;
+            box-shadow: 0 6px 16px rgba(225, 75, 123, 0.22);
+        }
+        /* Hero sang xịn mịn */
+        .hero-card {
+            background: linear-gradient(135deg, #FFEBF0 0%, #FFFDF8 52%, #EBF9F3 100%);
+            border: 1.5px solid #F7CEDB;
+            border-radius: 28px;
+            padding: 28px 30px;
+            box-shadow: 0 14px 34px rgba(180, 95, 125, 0.10);
+        }
+        .hero-pill {
             display: inline-block;
             background: #FFFFFF;
-            color: #D6336C;
-            border: 1px solid #FFC2D1;
+            color: #C92A65;
+            border: 1px solid #F5C2D2;
             border-radius: 999px;
             padding: 5px 14px;
             font-size: 12px;
             font-weight: 700;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
-        .promo-strip {
-            background: linear-gradient(90deg, #FFC2D1 0%, #FFE0E7 50%, #FEF3C7 100%);
+        .hero-title {
+            margin: 0;
+            font-size: 2.05rem;
+            line-height: 1.18;
+            font-weight: 800;
+            color: #3E2723;
+        }
+        .hero-title span {
+            color: #E14B7B;
+        }
+        .hero-sub {
+            margin: 12px 0 16px 0;
+            font-size: 0.98rem;
+            color: #6D4C47;
+            line-height: 1.55;
+        }
+        .hero-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .hero-tag {
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid #E8ECEF;
+            color: #3E2723;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .hero-img-wrap {
+            position: relative;
+            border-radius: 24px;
+            overflow: hidden;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 14px 28px rgba(74, 44, 42, 0.12);
+        }
+        .hero-img-caption {
+            margin-top: 8px;
+            background: #FFFFFF;
+            border: 1px solid #F5D0DC;
             border-radius: 16px;
+            padding: 9px 14px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #C92A65;
+            text-align: center;
+        }
+        /* Promo bar */
+        .promo-bar {
+            background: linear-gradient(90deg, #EBF9F3 0%, #FFF3D6 50%, #FFEBF0 100%);
+            border: 1.5px solid #F4CAD8;
+            border-radius: 18px;
             padding: 12px 18px;
             text-align: center;
             font-weight: 700;
-            color: #4A2C2A;
-            margin: 14px 0 22px 0;
-            border: 1px solid #FFB3C6;
+            color: #3E2723;
+            margin: 16px 0 20px 0;
         }
+        /* Product card */
         .product-card {
             background: #FFFFFF;
-            border: 1px solid #FFE0E7;
+            border: 1.5px solid #F6D8E2;
             border-radius: 22px;
-            padding: 14px;
-            margin-bottom: 10px;
-            box-shadow: 0 6px 18px rgba(74, 44, 42, 0.04);
+            padding: 12px;
+            margin-bottom: 12px;
+            box-shadow: 0 8px 20px rgba(74, 44, 42, 0.04);
         }
         .product-title {
-            font-weight: 700;
-            font-size: 16px;
-            color: #4A2C2A;
-            margin: 8px 0 4px 0;
-        }
-        .product-desc {
-            font-size: 13px;
-            color: rgba(74, 44, 42, 0.72);
-            min-height: 38px;
+            font-weight: 800;
+            font-size: 15.5px;
+            color: #3E2723;
+            margin: 8px 0 3px 0;
         }
         .product-price {
             font-size: 18px;
@@ -224,17 +305,68 @@ st.markdown(
         }
         .pill-tag {
             display: inline-block;
-            background: #FFF1F4;
-            color: #D6336C;
+            background: #E6F7F1;
+            color: #1B7A5A;
             font-size: 11px;
             font-weight: 700;
-            padding: 2px 10px;
+            padding: 2px 9px;
             border-radius: 999px;
             margin-right: 6px;
         }
-        div.stButton > button {
-            border-radius: 999px;
-            font-weight: 700;
+        /* Chatbox nền sáng dễ đọc */
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #FFF7F9 0%, #FFFDFB 100%);
+        }
+        [data-testid="stChatMessage"] {
+            background: #FFFFFF !important;
+            border: 1px solid #F2D3DE !important;
+            border-radius: 16px !important;
+            padding: 8px 12px !important;
+            margin-bottom: 8px !important;
+            color: #3E2723 !important;
+        }
+        /* 4 commitments */
+        .commit-card {
+            background: #FFFFFF;
+            border: 1.5px solid #F3DCE4;
+            border-radius: 20px;
+            padding: 16px 18px;
+            box-shadow: 0 6px 16px rgba(74, 44, 42, 0.04);
+            height: 100%;
+        }
+        .commit-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        /* Footer đẹp */
+        .footer-box {
+            background: linear-gradient(135deg, #FFF1F5 0%, #FFFDF9 55%, #EFFAF5 100%);
+            border: 1.5px solid #F3CFE0;
+            border-radius: 26px;
+            padding: 28px 30px;
+            margin-top: 18px;
+        }
+        .footer-title {
+            font-weight: 800;
+            font-size: 16px;
+            color: #3E2723;
+            margin-bottom: 10px;
+        }
+        .footer-code {
+            display: inline-block;
+            background: #FFFFFF;
+            border: 1.5px dashed #E14B7B;
+            color: #C92A65;
+            font-weight: 800;
+            border-radius: 12px;
+            padding: 6px 12px;
+            font-size: 12.5px;
         }
     </style>
     """,
@@ -264,45 +396,41 @@ def build_store_context() -> str:
         f"- {p['name']} ({p['category']}): {format_vnd(p['price1'])} / {format_vnd(p['price2'])} — {p['desc']}"
         for p in PRODUCTS
     ]
-    if st.session_state.cart:
-        cart_lines = [
-            f"- {c['name']} ({c['size']}) x{c['qty']} = {format_vnd(c['price'] * c['qty'])}"
-            for c in st.session_state.cart
-        ]
-    else:
-        cart_lines = ["- Giỏ hàng đang trống"]
-
+    cart_lines = [
+        f"- {c['name']} ({c['size']}) x{c['qty']} = {format_vnd(c['price'] * c['qty'])}"
+        for c in st.session_state.cart
+    ] or ["- Giỏ hàng đang trống"]
     return (
         "Bạn là nhân viên tư vấn thân thiện của quán 'Cây Cà-Lem Của 2 Anh Zai' "
-        "(Gelato thủ công, giao đá khô 15 phút, giờ vàng đồng giá 29K: 14:00-17:00, "
-        "mã giảm giá 15%: 2ANHZAI hoặc KEM29K, hotline: 1900 6789).\n"
-        "Trả lời ngắn gọn, tự nhiên bằng tiếng Việt. Nếu khách muốn thêm món vào giỏ, "
-        "hãy gợi ý rõ tên món và quy cách.\n\n"
+        "(Gelato thủ công, giao đá khô 15 phút, giờ vàng 29K: 14:00-17:00, "
+        "mã giảm 15%: 2ANHZAI hoặc KEM29K, hotline: 1900 6789). "
+        "Trả lời ngắn gọn, dễ đọc, tự nhiên bằng tiếng Việt.\n\n"
         "THỰC ĐƠN:\n" + "\n".join(menu_lines) + "\n\n"
-        "GIỎ HÀNG HIỆN TẠI:\n" + "\n".join(cart_lines)
+        "GIỎ HÀNG:\n" + "\n".join(cart_lines)
     )
 
 
 def ask_gemini(prompt: str, api_key: str) -> str:
     client = genai.Client(api_key=api_key)
-    history_contents = []
-    for m in st.session_state.chat_messages[-8:]:
-        role = "user" if m["role"] == "user" else "model"
-        history_contents.append(
-            types.Content(role=role, parts=[types.Part.from_text(text=m["content"])])
+    history = [
+        types.Content(
+            role="user" if m["role"] == "user" else "model",
+            parts=[types.Part.from_text(text=m["content"])],
         )
-    history_contents.append(
+        for m in st.session_state.chat_messages[-8:]
+    ]
+    history.append(
         types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
     )
-    response = client.models.generate_content(
+    resp = client.models.generate_content(
         model=GEMINI_MODEL,
-        contents=history_contents,
+        contents=history,
         config=types.GenerateContentConfig(
             system_instruction=build_store_context(),
             temperature=0.7,
         ),
     )
-    return response.text or "Mình chưa nhận được phản hồi, bạn thử lại nhé!"
+    return resp.text or "Mình chưa nhận được phản hồi, bạn thử lại nhé!"
 
 
 def try_auto_add_from_chat(user_text: str) -> str | None:
@@ -310,53 +438,45 @@ def try_auto_add_from_chat(user_text: str) -> str | None:
     if not any(k in lower for k in ["thêm", "đặt", "cho mình", "lấy"]):
         return None
     for p in PRODUCTS:
-        if p["name"].lower() in lower or any(
-            kw in lower for kw in p["name"].lower().split()[1:3] if len(kw) > 3
-        ):
+        keywords = [w for w in p["name"].lower().split() if len(w) > 3]
+        if p["name"].lower() in lower or any(k in lower for k in keywords):
             is_two = bool(re.search(r"\b(2\s*viên|2\s*lát|phần\s*lớn|size\s*l)\b", lower))
             lbl1, lbl2 = size_labels(p["category"])
             chosen = lbl2 if is_two else lbl1
             price = p["price2"] if is_two else p["price1"]
             add_to_cart(p, chosen, price)
-            return f"Đã tự thêm **{p['name']}** ({chosen}) vào giỏ hàng!"
+            return f"Đã thêm **{p['name']}** ({chosen} - {format_vnd(price)}) vào giỏ hàng rồi ạ!"
     return None
 
 
 # ==================== SIDEBAR: GIỎ HÀNG & CHATBOT GEMINI AI ====================
 with st.sidebar:
     st.markdown("### 🛒 Giỏ Hàng Của Bạn")
-
-    if st.session_state.user_name:
-        st.caption(f"Thành viên: **{st.session_state.user_name}**")
-    with st.expander("👤 Đăng nhập thành viên"):
-        name_input = st.text_input("Tên hoặc SĐT", value=st.session_state.user_name)
-        if st.button("Lưu thông tin", use_container_width=True):
-            st.session_state.user_name = name_input.strip()
-            st.rerun()
+    st.caption(f"Thành viên: {st.session_state.user_name}")
 
     subtotal = 0
     if not st.session_state.cart:
-        st.info("Giỏ hàng đang trống. Hãy chọn kem ở thực đơn nhé!")
+        st.info("Giỏ hàng đang trống.")
     else:
         for idx, item in enumerate(list(st.session_state.cart)):
             line_total = item["price"] * item["qty"]
             subtotal += line_total
             c1, c2, c3, c4 = st.columns([3, 1, 1, 1])
             with c1:
-                st.markdown(f"**{item['name']}**")
-                st.caption(f"{item['size']} · {format_vnd(line_total)}")
+                st.markdown(f"**{item['name']} ({item['size']})**")
+                st.caption(f"x{item['qty']} · {format_vnd(line_total)}")
             with c2:
+                if st.button("+", key=f"inc_{idx}"):
+                    st.session_state.cart[idx]["qty"] += 1
+                    st.rerun()
+            with c3:
+                st.write(item["qty"])
+            with c4:
                 if st.button("−", key=f"dec_{idx}"):
                     if item["qty"] > 1:
                         st.session_state.cart[idx]["qty"] -= 1
                     else:
                         st.session_state.cart.pop(idx)
-                    st.rerun()
-            with c3:
-                st.write(item["qty"])
-            with c4:
-                if st.button("+", key=f"inc_{idx}"):
-                    st.session_state.cart[idx]["qty"] += 1
                     st.rerun()
 
     promo_input = st.text_input(
@@ -367,109 +487,113 @@ with st.sidebar:
     if st.button("Áp dụng mã", use_container_width=True):
         if promo_input in PROMO_CODES:
             st.session_state.promo_code = promo_input
-            st.success(f"Áp dụng {promo_input} (-15%)!")
+            st.success("Áp dụng thành công (-15%)")
         else:
             st.session_state.promo_code = ""
-            st.error("Mã không hợp lệ. Thử 2ANHZAI hoặc KEM29K.")
+            st.error("Mã không hợp lệ.")
 
-    discount_rate = PROMO_CODES.get(st.session_state.promo_code, 0.0)
-    discount_amount = int(round(subtotal * discount_rate))
-    total_amount = subtotal - discount_amount
+    rate = PROMO_CODES.get(st.session_state.promo_code, 0.0)
+    discount = int(round(subtotal * rate))
+    total = subtotal - discount
 
-    st.markdown(f"- Tạm tính: **{format_vnd(subtotal)}**")
-    if discount_amount > 0:
-        st.markdown(f"- Giảm giá ({st.session_state.promo_code}): **-{format_vnd(discount_amount)}**")
-    st.markdown(f"### Tổng: :red[{format_vnd(total_amount)}]")
+    st.markdown(f"Tạm tính: **{format_vnd(subtotal)}**")
+    if discount > 0:
+        st.markdown(f"Giảm giá: **:red[-{format_vnd(discount)}]**")
+    st.markdown(f"### Tổng: {format_vnd(total)}")
 
-    customer_phone = st.text_input("SĐT / Địa chỉ giao", placeholder="09xx... - Q.1, TP.HCM")
     if st.button("Đặt Hàng Ngay", type="primary", use_container_width=True, disabled=not st.session_state.cart):
-        order_code = f"ZAI{datetime.now().strftime('%H%M%S')}"
-        st.session_state.orders.insert(
-            0,
-            {
-                "code": order_code,
-                "total": total_amount,
-                "phone": customer_phone or "Khách tại quầy",
-                "items": len(st.session_state.cart),
-            },
-        )
+        code = f"ZAI{datetime.now().strftime('%H%M%S')}"
+        st.session_state.orders.insert(0, {"code": code, "total": total})
         st.session_state.cart = []
         st.session_state.promo_code = ""
         st.balloons()
-        st.success(f"Đặt hàng thành công! Mã đơn: **{order_code}**")
-
-    if st.session_state.orders:
-        with st.expander(f"📦 Đơn đã đặt ({len(st.session_state.orders)})"):
-            for o in st.session_state.orders[:5]:
-                st.caption(f"**#{o['code']}** · {o['items']} món · {format_vnd(o['total'])} · {o['phone']}")
+        st.success(f"Đặt thành công! Mã đơn: {code}")
 
     st.divider()
-
-    # ==================== CHATBOT GEMINI AI ====================
     st.markdown("### ✨ Chatbot Gemini AI")
-    st.caption(f"Model: `{GEMINI_MODEL}`")
-    env_key = os.getenv("GEMINI_API_KEY", "")
-    api_key = st.text_input(
-        "Gemini API Key",
-        value=env_key,
-        type="password",
-        placeholder="Dán AIza... hoặc đặt GEMINI_API_KEY",
-    )
+    st.caption(f"Model: {GEMINI_MODEL}")
 
-    chat_box = st.container(height=280)
+    api_key = get_gemini_api_key()
+    chat_box = st.container(height=300)
     with chat_box:
-        for msg in st.session_state.chat_messages:
-            with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
+        for m in st.session_state.chat_messages:
+            with st.chat_message(m["role"]):
+                st.markdown(m["content"])
 
-    if st.button("Xóa lịch sử chat", use_container_width=True):
-        st.session_state.chat_messages = st.session_state.chat_messages[:1]
-        st.rerun()
+    prompt = st.chat_input("Đặt câu hỏi về vị kem, combo...")
+    if prompt:
+        st.session_state.chat_messages.append({"role": "user", "content": prompt})
+        auto_msg = try_auto_add_from_chat(prompt)
 
-    user_prompt = st.chat_input("Hỏi vị kem, combo, hoặc gõ 'thêm kem dâu'...")
-    if user_prompt:
-        st.session_state.chat_messages.append({"role": "user", "content": user_prompt})
-        auto_note = try_auto_add_from_chat(user_prompt)
-
-        if not api_key:
+        if not GENAI_AVAILABLE:
             reply = (
-                (auto_note + "\n\n" if auto_note else "")
-                + "Bạn chưa nhập **Gemini API Key** nên mình chưa gọi Gemini AI được. "
-                "Gợi ý nhanh: **Kem Dâu Tây Đà Lạt** (35.000đ) hoặc **Kem Bơ Sầu Riêng** (45.000đ), "
-                "nhớ áp mã **2ANHZAI** giảm 15% nhé!"
+                (auto_msg + "\n\n" if auto_msg else "")
+                + "Chưa cài `google-genai` trong `requirements.txt`."
+            )
+        elif not api_key:
+            reply = (
+                (auto_msg + "\n\n" if auto_msg else "")
+                + "Hãy cấu hình `GEMINI_API_KEY` trong Secrets hoặc biến môi trường để trò chuyện nhé."
             )
         else:
             try:
-                ai_reply = ask_gemini(user_prompt, api_key)
-                reply = (auto_note + "\n\n" if auto_note else "") + ai_reply
+                ai_reply = ask_gemini(prompt, api_key)
+                reply = (auto_msg + "\n\n" if auto_msg else "") + ai_reply
             except Exception as exc:
-                reply = f"Lỗi gọi Gemini AI (`{GEMINI_MODEL}`): `{exc}`"
+                reply = f"Lỗi Gemini API: `{exc}`"
 
         st.session_state.chat_messages.append({"role": "assistant", "content": reply})
         st.rerun()
 
 
-# ==================== HEADER & HERO ====================
-col_h1, col_h2 = st.columns([3, 1])
-with col_h1:
+# ==================== HEADER & SEARCH ====================
+h_left, h_right = st.columns([2.6, 1.4], vertical_alignment="center")
+with h_left:
     st.markdown("## 🍦 CÂY CÀ-LEM CỦA 2 ANH ZAI")
     st.caption("Artisanal Gelato & Sweets · Giao đá khô mát lạnh 15 phút · Hotline: 1900 6789")
-with col_h2:
-    search_query = st.text_input("Tìm vị kem", placeholder="Dâu, Matcha, Sầu riêng...", label_visibility="collapsed")
+with h_right:
+    search_query = st.text_input(
+        "Tìm vị kem",
+        placeholder="Tìm vị kem... (Dâu, Matcha, Sầu riêng)",
+        label_visibility="collapsed",
+    )
+
+# ==================== BANNER SANG XỊN MỊN CÓ HÌNH ẢNH ====================
+hero_left, hero_right = st.columns([1.35, 1], vertical_alignment="center")
+with hero_left:
+    st.markdown(
+        """
+        <div class="hero-card">
+            <div class="hero-pill">✨ KEM Ý THỦ CÔNG · 100% TỰ NHIÊN</div>
+            <h1 class="hero-title">NGỌT NGÀO TỪNG MUỖNG,<br><span>MÁT LẠNH TỪNG GIÂY!</span></h1>
+            <p class="hero-sub">
+                Gelato thủ công từ trái cây tươi nguyên chất, ít ngọt, không chất bảo quản.
+                Đặt câu hỏi cho Chatbot Gemini AI ở thanh bên để chọn vị hợp khẩu vị hoặc thêm món nhanh.
+            </p>
+            <div class="hero-tags">
+                <span class="hero-tag">❄️ Đá khô giữ lạnh 15 phút</span>
+                <span class="hero-tag">🍓 24+ vị trái cây tươi</span>
+                <span class="hero-tag">🎟️ Mã 2ANHZAI giảm 15%</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with hero_right:
+    st.markdown('<div class="hero-img-wrap">', unsafe_allow_html=True)
+    st.image(
+        "https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=900&q=85",
+        use_container_width=True,
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown(
+        '<div class="hero-img-caption">⭐ 4.9/5 (10k+ đánh giá) · Tươi mới mỗi ngày</div>',
+        unsafe_allow_html=True,
+    )
 
 st.markdown(
     """
-    <div class="hero-box">
-        <div class="hero-badge">✨ KEM Ý THỦ CÔNG - 100% TỰ NHIÊN</div>
-        <h1 style="margin:0; font-size:2.1rem; color:#4A2C2A;">
-            NGỌT NGÀO TỪNG MUỖNG, <span style="color:#F24C7C;">MÁT LẠNH TỪNG GIÂY!</span>
-        </h1>
-        <p style="margin:10px 0 0 0; font-size:1rem; color:rgba(74,44,42,0.8);">
-            Gelato thủ công từ trái cây tươi nguyên chất, ít ngọt, không chất bảo quản.
-            Hỏi <b>Chatbot Gemini AI</b> ở thanh bên để chọn vị hợp khẩu vị hoặc thêm món nhanh.
-        </p>
-    </div>
-    <div class="promo-strip">
+    <div class="promo-bar">
         🍦 ĐỒNG GIÁ 29K · Giờ vàng 14:00 - 17:00 · Mã <b>2ANHZAI</b> giảm 15%
     </div>
     """,
@@ -480,8 +604,8 @@ st.markdown(
 cat_cols = st.columns(len(CATEGORIES))
 for i, cat in enumerate(CATEGORIES):
     with cat_cols[i]:
-        btn_type = "primary" if st.session_state.active_category == cat else "secondary"
-        if st.button(cat, key=f"cat_{cat}", type=btn_type, use_container_width=True):
+        btype = "primary" if st.session_state.active_category == cat else "secondary"
+        if st.button(cat, key=f"cat_{cat}", type=btype, use_container_width=True):
             st.session_state.active_category = cat
             st.rerun()
 
@@ -489,65 +613,97 @@ st.markdown("### Vị Kem Được Yêu Thích Nhất")
 
 q = search_query.strip().lower()
 filtered = [
-    p
-    for p in PRODUCTS
+    p for p in PRODUCTS
     if (st.session_state.active_category == "Tất cả" or p["category"] == st.session_state.active_category)
     and (not q or q in p["name"].lower() or q in p["desc"].lower() or q in p["category"].lower())
 ]
 
-if not filtered:
-    st.warning("Không tìm thấy vị kem phù hợp. Hãy thử từ khóa khác nhé!")
-else:
-    cols_per_row = 4
-    for row_start in range(0, len(filtered), cols_per_row):
-        row_items = filtered[row_start : row_start + cols_per_row]
-        grid_cols = st.columns(cols_per_row)
-        for idx, p in enumerate(row_items):
-            with grid_cols[idx]:
-                lbl1, lbl2 = size_labels(p["category"])
-                st.markdown('<div class="product-card">', unsafe_allow_html=True)
-                st.image(p["image"], use_container_width=True)
+for start in range(0, len(filtered), 4):
+    row = filtered[start : start + 4]
+    cols = st.columns(4)
+    for i, p in enumerate(row):
+        with cols[i]:
+            lbl1, lbl2 = size_labels(p["category"])
+            st.markdown('<div class="product-card">', unsafe_allow_html=True)
+            st.image(p["image"], use_container_width=True)
+            badge = f'<span class="pill-tag">{p["badge"]}</span>' if p["badge"] else ""
+            st.markdown(f'{badge}⭐ {p["rating"]:.1f} ({p["reviews"]})', unsafe_allow_html=True)
+            st.markdown(f'<div class="product-title">{p["name"]}</div>', unsafe_allow_html=True)
+            choice = st.radio("Quy cách", [lbl1, lbl2], horizontal=True, key=f"sz_{p['id']}", label_visibility="collapsed")
+            price = p["price1"] if choice == lbl1 else p["price2"]
+            st.markdown(f'<div class="product-price">{format_vnd(price)}</div>', unsafe_allow_html=True)
+            if st.button("Thêm Vào Giỏ", key=f"add_{p['id']}", type="primary", use_container_width=True):
+                add_to_cart(p, choice, price)
+                st.rerun()
+            st.markdown("</div>", unsafe_allow_html=True)
 
-                fav_icon = "♥" if p["id"] in st.session_state.favorites else "♡"
-                badge_html = f'<span class="pill-tag">{p["badge"]}</span>' if p["badge"] else ""
-                st.markdown(
-                    f'{badge_html}<span style="font-size:12px;font-weight:700;">⭐ {p["rating"]:.1f} ({p["reviews"]})</span>',
-                    unsafe_allow_html=True,
-                )
-                st.markdown(f'<div class="product-title">{p["name"]}</div>', unsafe_allow_html=True)
-                st.markdown(f'<div class="product-desc">{p["desc"]}</div>', unsafe_allow_html=True)
+# ==================== 4 CAM KẾT & FOOTER ====================
+st.markdown("<br>", unsafe_allow_html=True)
+c1, c2, c3, c4 = st.columns(4)
+commits = [
+    (c1, "⚡", "#FFF4CC", "Giao hàng siêu tốc 15 phút", "Miễn phí giao bán kính 3km"),
+    (c2, "🧊", "#E3F2FD", "Đóng gói đá khô chuyên dụng", "Giữ lạnh hoàn hảo tới tận tay"),
+    (c3, "🌿", "#E4F7EE", "Nguyên liệu tự nhiên 100%", "Ít ngọt, không chất bảo quản"),
+    (c4, "🎂", "#FFE5EE", "Ưu đãi combo tiệc ngọt", "Chiết khấu hấp dẫn cho nhóm"),
+]
+for col, icon, bg, title, sub in commits:
+    with col:
+        st.markdown(
+            f"""
+            <div class="commit-card">
+                <div class="commit-icon" style="background:{bg};">{icon}</div>
+                <div style="font-weight:800;font-size:14.5px;color:#3E2723;">{title}</div>
+                <div style="font-size:12.5px;color:#6D4C47;margin-top:3px;">{sub}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-                size_choice = st.radio(
-                    "Quy cách",
-                    [lbl1, lbl2],
-                    horizontal=True,
-                    key=f"size_{p['id']}",
-                    label_visibility="collapsed",
-                )
-                chosen_price = p["price1"] if size_choice == lbl1 else p["price2"]
-                st.markdown(f'<div class="product-price">{format_vnd(chosen_price)}</div>', unsafe_allow_html=True)
-
-                c_add, c_fav = st.columns([4, 1])
-                with c_add:
-                    if st.button("Thêm Vào Giỏ", key=f"add_{p['id']}", type="primary", use_container_width=True):
-                        add_to_cart(p, size_choice, chosen_price)
-                        st.toast(f"Đã thêm {p['name']} ({size_choice})!")
-                        st.rerun()
-                with c_fav:
-                    if st.button(fav_icon, key=f"fav_{p['id']}", use_container_width=True):
-                        if p["id"] in st.session_state.favorites:
-                            st.session_state.favorites.remove(p["id"])
-                        else:
-                            st.session_state.favorites.add(p["id"])
-                        st.rerun()
-                st.markdown("</div>", unsafe_allow_html=True)
-
-# ==================== CAM KẾT & FOOTER ====================
-st.divider()
-k1, k2, k3, k4 = st.columns(4)
-k1.markdown("⚡ **Giao siêu tốc 15 phút**\n\nMiễn phí bán kính 3km")
-k2.markdown("🧊 **Đá khô chuyên dụng**\n\nGiữ lạnh tới tận tay")
-k3.markdown("🌿 **100% Tự nhiên**\n\nÍt ngọt, không chất bảo quản")
-k4.markdown("🎂 **Combo tiệc ngọt**\n\nƯu đãi hấp dẫn cho nhóm")
-
-st.caption("© 2026 Cây Cà-Lem Của 2 Anh Zai · CN 1: 125 Nguyễn Huệ, Q.1 · CN 2: 48 Phan Xích Long · CN 3: 88 Phạm Văn Thuận, Biên Hòa")
+st.markdown(
+    """
+    <div class="footer-box">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px;">
+            <div>
+                <div class="footer-title">🍦 CÂY CÀ-LEM CỦA 2 ANH ZAI</div>
+                <div style="font-size:13.5px;color:#6D4C47;line-height:1.6;">
+                    Gelato thủ công từ trái cây tươi Việt Nam hòa quyện công thức chuẩn Ý,
+                    ngọt thanh dễ ăn cho mọi cuộc hẹn.
+                </div>
+            </div>
+            <div>
+                <div class="footer-title">Hệ Thống Cửa Hàng</div>
+                <div style="font-size:13.5px;color:#5D4037;line-height:1.75;">
+                    📍 <b>CN 1:</b> 125 Nguyễn Huệ, Q.1, TP. HCM<br>
+                    📍 <b>CN 2:</b> 48 Phan Xích Long, Phú Nhuận<br>
+                    📍 <b>CN 3:</b> 88 Phạm Văn Thuận, Biên Hòa
+                </div>
+            </div>
+            <div>
+                <div class="footer-title">Giờ Mở Cửa</div>
+                <div style="font-size:13.5px;color:#5D4037;line-height:1.75;">
+                    T2 – T6: <b>09:00 – 22:30</b><br>
+                    T7 &amp; CN: <b>08:30 – 23:00</b><br>
+                    <span style="background:#FFF3D6;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">
+                        Giờ vàng 29K: 14:00 – 17:00
+                    </span>
+                </div>
+            </div>
+            <div>
+                <div class="footer-title">Liên Hệ &amp; Đặt Tiệc</div>
+                <div style="font-size:13.5px;color:#5D4037;line-height:1.75;">
+                    📞 Hotline: <b style="color:#C92A65;">1900 6789</b><br>
+                    ✉️ cskh@2anhzai-gelato.vn<br>
+                    <div style="margin-top:8px;">
+                        <span class="footer-code">2ANHZAI · Giảm 15%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <hr style="border:none;border-top:1px solid #F2CEDC;margin:20px 0 12px 0;">
+        <div style="text-align:center;font-size:12px;color:#8D6E63;">
+            © 2026 Cây Cà-Lem Của 2 Anh Zai · Artisanal Gelato &amp; Sweets
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
