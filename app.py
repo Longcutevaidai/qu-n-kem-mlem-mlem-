@@ -1,7 +1,6 @@
 from datetime import datetime
 import os
 import streamlit as st
-import streamlit.components.v1 as components
 
 try:
     from google import genai
@@ -18,71 +17,13 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- CSS ÉP TƯƠNG PHẢN RÕ RÀNG, ĐỒNG NHẤT KÍCH THƯỚC CARD ---
+# --- CSS TƯƠNG PHẢN CAO & ĐỒNG NHẤT KÍCH THƯỚC CARD ---
 st.markdown(
     """
     <style>
         .stApp {
             background: #fff7f9 !important;
             color: #1f171a !important;
-        }
-
-        /* SIDEBAR: nền hồng đậm, chữ trắng để dễ đọc */
-        section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #d92b70 0%, #a91550 100%) !important;
-            border-right: 1px solid #f7a9c5 !important;
-        }
-        section[data-testid="stSidebar"] > div {
-            background: transparent !important;
-        }
-        section[data-testid="stSidebar"] p,
-        section[data-testid="stSidebar"] span,
-        section[data-testid="stSidebar"] label,
-        section[data-testid="stSidebar"] h1,
-        section[data-testid="stSidebar"] h2,
-        section[data-testid="stSidebar"] h3,
-        section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"],
-        section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-            color: #ffffff !important;
-        }
-        section[data-testid="stSidebar"] code {
-            color: #fff0f5 !important;
-            background: rgba(70, 0, 30, 0.28) !important;
-        }
-        section[data-testid="stSidebar"] input,
-        section[data-testid="stSidebar"] textarea {
-            background: #fffafd !important;
-            color: #28151d !important;
-            border: 1.5px solid #ffc1d5 !important;
-        }
-        section[data-testid="stSidebar"] button {
-            background: #fff4f8 !important;
-            color: #a91550 !important;
-            border: 1px solid #ffd0df !important;
-            font-weight: 700 !important;
-        }
-        section[data-testid="stSidebar"] button p,
-        section[data-testid="stSidebar"] button span {
-            color: #a91550 !important;
-        }
-
-        /* HEADER CỦA ỨNG DỤNG STREAMLIT */
-        header[data-testid="stHeader"] {
-            background: linear-gradient(90deg, #d92b70 0%, #a91550 100%) !important;
-            border-bottom: 1px solid #f7a9c5 !important;
-        }
-        header[data-testid="stHeader"] button,
-        header[data-testid="stHeader"] button svg,
-        header[data-testid="stHeader"] [data-testid="stToolbar"] button,
-        header[data-testid="stHeader"] [data-testid="stToolbar"] svg {
-            color: #ffffff !important;
-            fill: #ffffff !important;
-        }
-        [data-testid="stDecoration"] {
-            background: #d92b70 !important;
-        }
-        [data-testid="stStatusWidget"] {
-            color: #ffffff !important;
         }
         .stApp p, .stApp span, .stApp label, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
             color: #1f171a;
@@ -366,6 +307,19 @@ CATEGORIES = [
     "Topping",
 ]
 
+
+def load_gemini_api_key() -> str:
+    try:
+        if "GEMINI_API_KEY" in st.secrets and str(st.secrets["GEMINI_API_KEY"]).strip():
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    return ""
+
+
 # --- SESSION STATE ---
 if "cart" not in st.session_state:
     st.session_state.cart = []
@@ -375,14 +329,10 @@ if "last_invoice" not in st.session_state:
     st.session_state.last_invoice = None
 if "orders" not in st.session_state:
     st.session_state.orders = []
-if "gemini_api_key" not in st.session_state:
-    default_key = os.getenv("GEMINI_API_KEY", "")
-    if not default_key:
-        try:
-            default_key = str(st.secrets.get("GEMINI_API_KEY", ""))
-        except Exception:
-            default_key = ""
-    st.session_state.gemini_api_key = default_key
+if "GEMINI_API_KEY" not in st.session_state:
+    st.session_state.GEMINI_API_KEY = load_gemini_api_key()
+if "use_vertex_express" not in st.session_state:
+    st.session_state.use_vertex_express = False
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = [
         {
@@ -424,15 +374,22 @@ def build_menu_context() -> str:
     return "\n".join(lines)
 
 
-def ask_gemini_chatbot(question: str, api_key: str) -> str:
+def create_gemini_client(api_key: str, use_vertex: bool):
+    if use_vertex:
+        return genai.Client(vertexai=True, api_key=api_key)
+    return genai.Client(api_key=api_key)
+
+
+def ask_gemini_chatbot(question: str, api_key: str, use_vertex: bool = False) -> str:
     if not GENAI_AVAILABLE or genai is None:
         return (
-            "Thiếu thư viện `google-genai` trong môi trường chạy. "
-            "Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` rồi bấm **Reboot app** trên Streamlit Cloud."
+            "Thiếu thư viện `google-genai`. Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` "
+            "rồi bấm **Manage app → Reboot app**."
         )
+
     key = (api_key or "").strip()
     if not key:
-        return "Bạn chưa nhập **Gemini API Key** (ở thanh bên trái hoặc trong ô cấu hình Chatbot)."
+        return "Bạn chưa cấu hình **GEMINI_API_KEY** (trong Secrets, biến môi trường hoặc ô nhập ở sidebar)."
 
     system_instruction = (
         "Bạn là nhân viên tư vấn thân thiện của quán 'Cây cà-lem của 2 anh zai'. "
@@ -442,28 +399,25 @@ def ask_gemini_chatbot(question: str, api_key: str) -> str:
         "Hotline: 1900 6789."
     )
 
-    # submit_chat_question() đã lưu câu hỏi hiện tại vào chat_history,
-    # vì vậy chỉ gửi lịch sử một lần, không nối thêm câu hỏi lần thứ hai.
     contents = []
-    for msg in st.session_state.chat_history[-8:]:
+    for msg in st.session_state.chat_history[-6:]:
         role = "user" if msg["role"] == "user" else "model"
         contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+    contents.append({"role": "user", "parts": [{"text": question}]})
 
     try:
-        client = genai.Client(api_key=key)
+        client = create_gemini_client(key, use_vertex)
         response = client.models.generate_content(
             model=GEMINI_MODEL,
             contents=contents,
             config={"system_instruction": system_instruction},
         )
-        answer = (response.text or "").strip()
-        return answer or "Mình chưa nhận được phản hồi, bạn thử hỏi lại nhé."
-    except Exception:
-        # Không đưa chi tiết exception ra giao diện để tránh lộ thông tin nhạy cảm.
-        return (
-            f"Mình chưa kết nối được Gemini ({GEMINI_MODEL}). "
-            "Bạn kiểm tra API key, hạn mức API và cấu hình model rồi thử lại nhé."
-        )
+        return (response.text or "Mình chưa nhận được phản hồi, bạn thử hỏi lại nhé.").strip()
+    except Exception as exc:
+        hint = ""
+        if key.startswith("AQ.") and not use_vertex:
+            hint = " (Key dạng `AQ.` không phải Gemini API key chuẩn `AIza...`; thử bật chế độ Vertex Express ở sidebar hoặc thay bằng `GEMINI_API_KEY` bắt đầu bằng `AIza...`.)"
+        return f"Lỗi gọi Gemini ({GEMINI_MODEL}): {exc}{hint}"
 
 
 def submit_chat_question(question: str):
@@ -472,20 +426,24 @@ def submit_chat_question(question: str):
         st.warning("Vui lòng nhập câu hỏi trước khi bấm **Hỏi**.")
         return
     st.session_state.chat_history.append({"role": "user", "content": q})
-    answer = ask_gemini_chatbot(q, st.session_state.gemini_api_key)
+    answer = ask_gemini_chatbot(
+        q,
+        st.session_state.GEMINI_API_KEY,
+        st.session_state.use_vertex_express,
+    )
     st.session_state.chat_history.append({"role": "assistant", "content": answer})
 
 
 @st.dialog("💬 Hỏi trợ lý Cây cà-lem của 2 anh zai")
 def ask_dialog():
-    api_key_in_dialog = st.text_input(
-        "Gemini API Key",
-        value=st.session_state.gemini_api_key,
+    key_in_dialog = st.text_input(
+        "GEMINI_API_KEY",
+        value=st.session_state.GEMINI_API_KEY,
         type="password",
         placeholder="AIza...",
         key="dlg_api_key",
     )
-    st.session_state.gemini_api_key = api_key_in_dialog
+    st.session_state.GEMINI_API_KEY = key_in_dialog.strip()
 
     q_text = st.text_input("Câu hỏi của bạn", placeholder="VD: Vị nào ít ngọt, hợp ăn trưa?")
     if st.button("Hỏi", type="primary", use_container_width=True, key="dlg_ask_btn"):
@@ -546,93 +504,32 @@ def build_invoice_text(
     return "\n".join(lines)
 
 
-# --- SIDEBAR CẤU HÌNH GEMINI ---
+# --- SIDEBAR CẤU HÌNH GEMINI_API_KEY ---
 with st.sidebar:
     st.markdown("### ⚙️ Cấu hình Gemini Chatbot")
     st.caption(f"Model: `{GEMINI_MODEL}`")
     if not GENAI_AVAILABLE:
         st.error("Chưa cài `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app.")
-    st.session_state.gemini_api_key = st.text_input(
-        "Nhập Gemini API Key",
-        value=st.session_state.gemini_api_key,
+
+    entered_key = st.text_input(
+        "GEMINI_API_KEY",
+        value=st.session_state.GEMINI_API_KEY,
         type="password",
-        placeholder="Dán API key tại đây...",
+        placeholder="AIza...",
     )
+    st.session_state.GEMINI_API_KEY = entered_key.strip()
+
+    if st.session_state.GEMINI_API_KEY.startswith("AQ."):
+        st.warning("Key dạng `AQ.` không phải Gemini API key chuẩn (`AIza...`).")
+
+    st.session_state.use_vertex_express = st.checkbox(
+        "Dùng Vertex Express mode (cho key AQ.)",
+        value=st.session_state.use_vertex_express,
+    )
+
     if st.button("Xóa lịch sử chat", use_container_width=True):
         st.session_state.chat_history = st.session_state.chat_history[:1]
         st.rerun()
-
-
-# --- BONG BÓNG CHAT NỔI, CÓ THỂ KÉO THẢ ---
-def render_floating_chat_bubble():
-    """
-    Tạo nút chat nổi trong trang Streamlit cha.
-    JavaScript chỉ quản lý vị trí/mở hộp thoại; xử lý Gemini vẫn chạy ở Python.
-    """
-    html = """
-    <script>
-    (() => {
-      const doc = window.parent.document;
-      const ID = "icecream-floating-chat-launcher";
-      if (doc.getElementById(ID)) return;
-
-      const button = doc.createElement("button");
-      button.id = ID;
-      button.type = "button";
-      button.setAttribute("aria-label", "Mở trợ lý tư vấn");
-      button.title = "Kéo để di chuyển • Bấm để chat";
-      button.textContent = "💬";
-      Object.assign(button.style, {
-        position: "fixed", right: "24px", bottom: "24px",
-        width: "62px", height: "62px", borderRadius: "50%",
-        border: "2px solid white", background: "linear-gradient(135deg,#ff75a0,#c9185b)",
-        color: "white", fontSize: "27px", cursor: "grab",
-        zIndex: "2147483000", boxShadow: "0 8px 24px rgba(201,24,91,.35)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        touchAction: "none", userSelect: "none"
-      });
-
-      let dragging = false, moved = false, startX = 0, startY = 0;
-      let startLeft = 0, startTop = 0;
-      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-
-      button.addEventListener("pointerdown", (e) => {
-        dragging = true; moved = false;
-        const r = button.getBoundingClientRect();
-        startX = e.clientX; startY = e.clientY;
-        startLeft = r.left; startTop = r.top;
-        button.style.right = "auto"; button.style.bottom = "auto";
-        button.style.left = r.left + "px"; button.style.top = r.top + "px";
-        button.style.cursor = "grabbing";
-        button.setPointerCapture(e.pointerId);
-      });
-
-      button.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        const dx = e.clientX - startX, dy = e.clientY - startY;
-        if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
-        const x = clamp(startLeft + dx, 4, window.parent.innerWidth - 66);
-        const y = clamp(startTop + dy, 4, window.parent.innerHeight - 66);
-        button.style.left = x + "px"; button.style.top = y + "px";
-      });
-
-      const stopDrag = () => { dragging = false; button.style.cursor = "grab"; };
-      button.addEventListener("pointerup", stopDrag);
-      button.addEventListener("pointercancel", stopDrag);
-      button.addEventListener("click", () => {
-        if (moved) { moved = false; return; }
-        const url = new URL(window.parent.location.href);
-        url.searchParams.set("floating_chat", "1");
-        window.parent.history.replaceState({}, "", url);
-        // Trigger a Streamlit rerun after changing query params.
-        window.parent.location.reload();
-      });
-
-      doc.body.appendChild(button);
-    })();
-    </script>
-    """
-    components.html(html, height=0, width=0)
 
 # --- HEADER & NÚT HỎI NHANH ---
 total_qty = sum(item["qty"] for item in st.session_state.cart)
@@ -643,13 +540,8 @@ with h1:
 with h2:
     st.metric("Giỏ hàng", f"{total_qty} món")
 with h3:
-    st.caption("💬 Trợ lý AI luôn sẵn sàng")
-
-render_floating_chat_bubble()
-if st.query_params.get("floating_chat") == "1":
-    # Xóa cờ trước khi mở dialog để không tự bật lại ở lần rerun tiếp theo.
-    st.query_params.pop("floating_chat", None)
-    ask_dialog()
+    if st.button("Hỏi", type="primary", use_container_width=True, key="header_ask_btn"):
+        ask_dialog()
 
 # --- BANNER CHÍNH ---
 st.markdown(
