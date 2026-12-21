@@ -26,6 +26,64 @@ st.markdown(
             background: #fff7f9 !important;
             color: #1f171a !important;
         }
+
+        /* SIDEBAR: nền hồng đậm, chữ trắng để dễ đọc */
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #d92b70 0%, #a91550 100%) !important;
+            border-right: 1px solid #f7a9c5 !important;
+        }
+        section[data-testid="stSidebar"] > div {
+            background: transparent !important;
+        }
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] h1,
+        section[data-testid="stSidebar"] h2,
+        section[data-testid="stSidebar"] h3,
+        section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"],
+        section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+            color: #ffffff !important;
+        }
+        section[data-testid="stSidebar"] code {
+            color: #fff0f5 !important;
+            background: rgba(70, 0, 30, 0.28) !important;
+        }
+        section[data-testid="stSidebar"] input,
+        section[data-testid="stSidebar"] textarea {
+            background: #fffafd !important;
+            color: #28151d !important;
+            border: 1.5px solid #ffc1d5 !important;
+        }
+        section[data-testid="stSidebar"] button {
+            background: #fff4f8 !important;
+            color: #a91550 !important;
+            border: 1px solid #ffd0df !important;
+            font-weight: 700 !important;
+        }
+        section[data-testid="stSidebar"] button p,
+        section[data-testid="stSidebar"] button span {
+            color: #a91550 !important;
+        }
+
+        /* HEADER CỦA ỨNG DỤNG STREAMLIT */
+        header[data-testid="stHeader"] {
+            background: linear-gradient(90deg, #d92b70 0%, #a91550 100%) !important;
+            border-bottom: 1px solid #f7a9c5 !important;
+        }
+        header[data-testid="stHeader"] button,
+        header[data-testid="stHeader"] button svg,
+        header[data-testid="stHeader"] [data-testid="stToolbar"] button,
+        header[data-testid="stHeader"] [data-testid="stToolbar"] svg {
+            color: #ffffff !important;
+            fill: #ffffff !important;
+        }
+        [data-testid="stDecoration"] {
+            background: #d92b70 !important;
+        }
+        [data-testid="stStatusWidget"] {
+            color: #ffffff !important;
+        }
         .stApp p, .stApp span, .stApp label, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
             color: #1f171a;
         }
