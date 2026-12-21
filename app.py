@@ -17,7 +17,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- CSS ÉP TƯƠNG PHẢN RÕ RÀNG, ĐỒNG NHẤT KÍCH THƯỚC CARD ---
+# --- CSS TƯƠNG PHẢN CAO & ĐỒNG NHẤT KÍCH THƯỚC CARD ---
 st.markdown(
     """
     <style>
@@ -307,6 +307,19 @@ CATEGORIES = [
     "Topping",
 ]
 
+
+def load_default_api_key() -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        if "GEMINI_API_KEY" in st.secrets:
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
 # --- SESSION STATE ---
 if "cart" not in st.session_state:
     st.session_state.cart = []
@@ -317,10 +330,7 @@ if "last_invoice" not in st.session_state:
 if "orders" not in st.session_state:
     st.session_state.orders = []
 if "gemini_api_key" not in st.session_state:
-    default_key = os.getenv("GEMINI_API_KEY", "")
-    if not default_key and "GEMINI_API_KEY" in st.secrets:
-        default_key = str(st.secrets["GEMINI_API_KEY"])
-    st.session_state.gemini_api_key = default_key
+    st.session_state.gemini_api_key = load_default_api_key()
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = [
         {
@@ -366,11 +376,11 @@ def ask_gemini_chatbot(question: str, api_key: str) -> str:
     if not GENAI_AVAILABLE or genai is None:
         return (
             "Thiếu thư viện `google-genai` trong môi trường chạy. "
-            "Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` rồi bấm **Reboot app** trên Streamlit Cloud."
+            "Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` rồi bấm **Manage app → Reboot app** trên Streamlit Cloud."
         )
     key = (api_key or "").strip()
     if not key:
-        return "Bạn chưa nhập **Gemini API Key** (ở thanh bên trái hoặc trong ô cấu hình Chatbot)."
+        return "Bạn chưa nhập **Gemini API Key** (ở thanh bên trái, trong Secrets hoặc ngay trong hộp thoại **Hỏi**)."
 
     system_instruction = (
         "Bạn là nhân viên tư vấn thân thiện của quán 'Cây cà-lem của 2 anh zai'. "
