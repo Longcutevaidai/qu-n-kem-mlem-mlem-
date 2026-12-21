@@ -314,10 +314,7 @@ def load_gemini_api_key() -> str:
             return str(st.secrets["GEMINI_API_KEY"]).strip()
     except Exception:
         pass
-    env_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if env_key:
-        return env_key
-    return ""
+    return os.getenv("GEMINI_API_KEY", "").strip()
 
 
 # --- SESSION STATE ---
@@ -331,13 +328,11 @@ if "orders" not in st.session_state:
     st.session_state.orders = []
 if "GEMINI_API_KEY" not in st.session_state:
     st.session_state.GEMINI_API_KEY = load_gemini_api_key()
-if "use_vertex_express" not in st.session_state:
-    st.session_state.use_vertex_express = False
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = [
         {
             "role": "assistant",
-            "content": "Chào bạn! Mình là trợ lý của **Cây cà-lem của 2 anh zai**. Bạn muốn gợi ý vị kem, hỏi giá, combo hay mã **KEM29K** thì bấm **Hỏi** nhé!",
+            "content": "Chào bạn! Mình là trợ lý của **Cây cà-lem của 2 anh zai**. Bạn muốn gợi ý vị kem, giá, combo hay mã **KEM29K** thì nhập câu hỏi rồi bấm **Hỏi** nhé!",
         }
     ]
 
@@ -374,22 +369,16 @@ def build_menu_context() -> str:
     return "\n".join(lines)
 
 
-def create_gemini_client(api_key: str, use_vertex: bool):
-    if use_vertex:
-        return genai.Client(vertexai=True, api_key=api_key)
-    return genai.Client(api_key=api_key)
-
-
-def ask_gemini_chatbot(question: str, api_key: str, use_vertex: bool = False) -> str:
+def ask_gemini_chatbot(question: str, api_key: str) -> str:
     if not GENAI_AVAILABLE or genai is None:
         return (
-            "Thiếu thư viện `google-genai`. Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` "
+            "Thiếu thư viện `google-genai`. Hãy push `requirements.txt` lên GitHub "
             "rồi bấm **Manage app → Reboot app**."
         )
 
     key = (api_key or "").strip()
     if not key:
-        return "Bạn chưa cấu hình **GEMINI_API_KEY** (trong Secrets, biến môi trường hoặc ô nhập ở sidebar)."
+        return "Chưa có `GEMINI_API_KEY` trong Secrets hoặc sidebar."
 
     system_instruction = (
         "Bạn là nhân viên tư vấn thân thiện của quán 'Cây cà-lem của 2 anh zai'. "
@@ -405,8 +394,9 @@ def ask_gemini_chatbot(question: str, api_key: str, use_vertex: bool = False) ->
         contents.append({"role": role, "parts": [{"text": msg["content"]}]})
     contents.append({"role": "user", "parts": [{"text": question}]})
 
+    use_vertex = key.startswith("AQ.")
     try:
-        client = create_gemini_client(key, use_vertex)
+        client = genai.Client(vertexai=True, api_key=key) if use_vertex else genai.Client(api_key=key)
         response = client.models.generate_content(
             model=GEMINI_MODEL,
             contents=contents,
@@ -414,10 +404,7 @@ def ask_gemini_chatbot(question: str, api_key: str, use_vertex: bool = False) ->
         )
         return (response.text or "Mình chưa nhận được phản hồi, bạn thử hỏi lại nhé.").strip()
     except Exception as exc:
-        hint = ""
-        if key.startswith("AQ.") and not use_vertex:
-            hint = " (Key dạng `AQ.` không phải Gemini API key chuẩn `AIza...`; thử bật chế độ Vertex Express ở sidebar hoặc thay bằng `GEMINI_API_KEY` bắt đầu bằng `AIza...`.)"
-        return f"Lỗi gọi Gemini ({GEMINI_MODEL}): {exc}{hint}"
+        return f"Lỗi gọi Gemini ({GEMINI_MODEL}): {exc}"
 
 
 def submit_chat_question(question: str):
@@ -426,34 +413,8 @@ def submit_chat_question(question: str):
         st.warning("Vui lòng nhập câu hỏi trước khi bấm **Hỏi**.")
         return
     st.session_state.chat_history.append({"role": "user", "content": q})
-    answer = ask_gemini_chatbot(
-        q,
-        st.session_state.GEMINI_API_KEY,
-        st.session_state.use_vertex_express,
-    )
+    answer = ask_gemini_chatbot(q, st.session_state.GEMINI_API_KEY)
     st.session_state.chat_history.append({"role": "assistant", "content": answer})
-
-
-@st.dialog("💬 Hỏi trợ lý Cây cà-lem của 2 anh zai")
-def ask_dialog():
-    key_in_dialog = st.text_input(
-        "GEMINI_API_KEY",
-        value=st.session_state.GEMINI_API_KEY,
-        type="password",
-        placeholder="AIza...",
-        key="dlg_api_key",
-    )
-    st.session_state.GEMINI_API_KEY = key_in_dialog.strip()
-
-    q_text = st.text_input("Câu hỏi của bạn", placeholder="VD: Vị nào ít ngọt, hợp ăn trưa?")
-    if st.button("Hỏi", type="primary", use_container_width=True, key="dlg_ask_btn"):
-        submit_chat_question(q_text)
-        st.rerun()
-
-    st.divider()
-    for msg in st.session_state.chat_history[-6:]:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
 
 
 def build_invoice_text(
@@ -504,44 +465,29 @@ def build_invoice_text(
     return "\n".join(lines)
 
 
-# --- SIDEBAR CẤU HÌNH GEMINI_API_KEY ---
+# --- SIDEBAR ---
 with st.sidebar:
-    st.markdown("### ⚙️ Cấu hình Gemini Chatbot")
+    st.markdown("### ⚙️ Cấu hình Gemini")
     st.caption(f"Model: `{GEMINI_MODEL}`")
     if not GENAI_AVAILABLE:
         st.error("Chưa cài `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app.")
-
-    entered_key = st.text_input(
+    st.session_state.GEMINI_API_KEY = st.text_input(
         "GEMINI_API_KEY",
         value=st.session_state.GEMINI_API_KEY,
         type="password",
-        placeholder="AIza...",
-    )
-    st.session_state.GEMINI_API_KEY = entered_key.strip()
-
-    if st.session_state.GEMINI_API_KEY.startswith("AQ."):
-        st.warning("Key dạng `AQ.` không phải Gemini API key chuẩn (`AIza...`).")
-
-    st.session_state.use_vertex_express = st.checkbox(
-        "Dùng Vertex Express mode (cho key AQ.)",
-        value=st.session_state.use_vertex_express,
-    )
-
+    ).strip()
     if st.button("Xóa lịch sử chat", use_container_width=True):
         st.session_state.chat_history = st.session_state.chat_history[:1]
         st.rerun()
 
-# --- HEADER & NÚT HỎI NHANH ---
+# --- HEADER ---
 total_qty = sum(item["qty"] for item in st.session_state.cart)
-h1, h2, h3 = st.columns([3.2, 1.1, 1.1], vertical_alignment="center")
+h1, h2 = st.columns([4, 1], vertical_alignment="center")
 with h1:
     st.markdown("## 🍨 Cây cà-lem của 2 anh zai")
     st.caption("Gelato & kem tươi thủ công • Giao đá khô giữ lạnh 15 phút • Hotline: 1900 6789")
 with h2:
     st.metric("Giỏ hàng", f"{total_qty} món")
-with h3:
-    if st.button("Hỏi", type="primary", use_container_width=True, key="header_ask_btn"):
-        ask_dialog()
 
 # --- BANNER CHÍNH ---
 st.markdown(
@@ -736,7 +682,7 @@ with tab_invoice:
             type="primary",
         )
 
-# ==================== TAB 4: CHATBOT GEMINI ====================
+# ==================== TAB 4: CHATBOT GEMINI (1 CHỖ DUY NHẤT) ====================
 with tab_chat:
     st.subheader(f"Tư vấn cùng Gemini (`{GEMINI_MODEL}`)")
     if not GENAI_AVAILABLE:
