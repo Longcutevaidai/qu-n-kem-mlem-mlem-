@@ -1,7 +1,13 @@
 from datetime import datetime
 import os
-from google import genai
 import streamlit as st
+
+try:
+    from google import genai
+    GENAI_AVAILABLE = True
+except ImportError:
+    genai = None
+    GENAI_AVAILABLE = False
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
@@ -19,7 +25,6 @@ st.markdown(
             background: #fff7f9 !important;
             color: #1f171a !important;
         }
-        /* Ép màu chữ rõ ràng cho các thành phần Streamlit */
         .stApp p, .stApp span, .stApp label, .stApp li, .stApp div[data-testid="stMarkdownContainer"] {
             color: #1f171a;
         }
@@ -47,7 +52,6 @@ st.markdown(
             color: #c9185b !important;
         }
 
-        /* Banner chính */
         .shop-banner {
             position: relative;
             border-radius: 20px;
@@ -58,14 +62,14 @@ st.markdown(
         }
         .shop-banner img {
             width: 100%;
-            height: 310px;
+            height: 300px;
             object-fit: cover;
             display: block;
         }
         .banner-overlay {
             position: absolute;
             inset: 0;
-            background: linear-gradient(90deg, rgba(25, 13, 18, 0.84) 0%, rgba(25, 13, 18, 0.52) 55%, rgba(25, 13, 18, 0.15) 100%);
+            background: linear-gradient(90deg, rgba(25, 13, 18, 0.85) 0%, rgba(25, 13, 18, 0.55) 55%, rgba(25, 13, 18, 0.15) 100%);
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -88,7 +92,6 @@ st.markdown(
             font-weight: 900;
             line-height: 1.15;
             margin: 0 0 8px 0;
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
         .banner-sub {
             color: #ffeef3 !important;
@@ -109,7 +112,6 @@ st.markdown(
             border: 1px solid #f09bb4;
         }
 
-        /* Card thực đơn đồng đều kích thước */
         .menu-card {
             background: #ffffff;
             border: 1.5px solid #ecc6d1;
@@ -193,7 +195,7 @@ st.markdown(
 BANNER_IMG = "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=1400&q=80"
 FALLBACK_IMG = "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=800&q=80"
 
-# --- DỮ LIỆU 12 MÓN KEM ---
+# --- DỮ LIỆU 9 MÓN KEM ---
 PRODUCTS = [
     {
         "id": "strawberry",
@@ -262,17 +264,6 @@ PRODUCTS = [
         "desc": "Hạt vani thật, thơm dịu và dẻo mịn chuẩn Ý.",
     },
     {
-        "id": "pistachio",
-        "name": "Gelato Hạt Dẻ Cười",
-        "category": "Kem Gelato Ý",
-        "rating": "4.9",
-        "price_1": 42000,
-        "price_2": 76000,
-        "promo_29k": False,
-        "image": "https://images.unsplash.com/photo-1557142046-c704a3adf364?auto=format&fit=crop&w=800&q=80",
-        "desc": "Hạt dẻ cười rang bùi, vị béo thanh sang trọng.",
-    },
-    {
         "id": "coconut",
         "name": "Kem Dừa Non Bến Tre",
         "category": "Kem Ly Đặc Biệt",
@@ -284,17 +275,6 @@ PRODUCTS = [
         "desc": "Nước cốt dừa tươi béo thơm kèm cơm dừa non.",
     },
     {
-        "id": "blueberry",
-        "name": "Kem Sữa Chua Việt Quất",
-        "category": "Kem Trái Cây",
-        "rating": "4.8",
-        "price_1": 36000,
-        "price_2": 64000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1488900128323-21503983a07e?auto=format&fit=crop&w=800&q=80",
-        "desc": "Sữa chua Hy Lạp thanh mát hòa quyện việt quất.",
-    },
-    {
         "id": "tiramisu",
         "name": "Bánh Kem Lạnh Tiramisu",
         "category": "Bánh Kem Lạnh",
@@ -304,17 +284,6 @@ PRODUCTS = [
         "promo_29k": False,
         "image": "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?auto=format&fit=crop&w=800&q=80",
         "desc": "Hương espresso đậm đà cùng phô mai Mascarpone.",
-    },
-    {
-        "id": "mint_choco",
-        "name": "Kem Bạc Hà Socola Chip",
-        "category": "Kem Ly Đặc Biệt",
-        "rating": "4.7",
-        "price_1": 37000,
-        "price_2": 66000,
-        "promo_29k": True,
-        "image": "https://images.unsplash.com/photo-1580915411954-282cb1b0d780?auto=format&fit=crop&w=800&q=80",
-        "desc": "The mát sảng khoái kèm vụn socola đen giòn tan.",
     },
     {
         "id": "topping",
@@ -348,7 +317,10 @@ if "last_invoice" not in st.session_state:
 if "orders" not in st.session_state:
     st.session_state.orders = []
 if "gemini_api_key" not in st.session_state:
-    st.session_state.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
+    default_key = os.getenv("GEMINI_API_KEY", "")
+    if not default_key and "GEMINI_API_KEY" in st.secrets:
+        default_key = str(st.secrets["GEMINI_API_KEY"])
+    st.session_state.gemini_api_key = default_key
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = [
         {
@@ -391,6 +363,11 @@ def build_menu_context() -> str:
 
 
 def ask_gemini_chatbot(question: str, api_key: str) -> str:
+    if not GENAI_AVAILABLE or genai is None:
+        return (
+            "Thiếu thư viện `google-genai` trong môi trường chạy. "
+            "Hãy kiểm tra `requirements.txt` có `google-genai>=2.3.0` rồi bấm **Reboot app** trên Streamlit Cloud."
+        )
     key = (api_key or "").strip()
     if not key:
         return "Bạn chưa nhập **Gemini API Key** (ở thanh bên trái hoặc trong ô cấu hình Chatbot)."
@@ -505,6 +482,8 @@ def build_invoice_text(
 with st.sidebar:
     st.markdown("### ⚙️ Cấu hình Gemini Chatbot")
     st.caption(f"Model: `{GEMINI_MODEL}`")
+    if not GENAI_AVAILABLE:
+        st.error("Chưa cài `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app.")
     st.session_state.gemini_api_key = st.text_input(
         "Nhập Gemini API Key",
         value=st.session_state.gemini_api_key,
@@ -535,7 +514,7 @@ st.markdown(
         <div class="banner-overlay">
             <span class="banner-badge">🍨 MÁT LẠNH TỪNG MUỖNG • THỦ CÔNG MỖI NGÀY</span>
             <h1 class="banner-title">Cây cà-lem của 2 anh zai</h1>
-            <p class="banner-sub">12 vị kem gelato, trái cây tươi, bánh kem lạnh &amp; topping. Đóng gói đá khô giữ lạnh giao tận nơi.</p>
+            <p class="banner-sub">9 vị kem gelato, trái cây tươi, bánh kem lạnh &amp; topping. Đóng gói đá khô giữ lạnh giao tận nơi.</p>
         </div>
     </div>
     """,
@@ -723,6 +702,8 @@ with tab_invoice:
 # ==================== TAB 4: CHATBOT GEMINI ====================
 with tab_chat:
     st.subheader(f"Tư vấn cùng Gemini (`{GEMINI_MODEL}`)")
+    if not GENAI_AVAILABLE:
+        st.warning("Môi trường hiện tại thiếu `google-genai`. Hãy push `requirements.txt` lên GitHub rồi bấm **Manage app → Reboot app**.")
     q_col, b_col = st.columns([5, 1], vertical_alignment="bottom")
     with q_col:
         chat_question = st.text_input(
