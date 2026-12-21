@@ -133,7 +133,7 @@ PROMO_CODES = {"2ANHZAI": 0.15, "KEM29K": 0.15}
 
 
 def format_vnd(amount: int) -> str:
-    return f"{amount:,.0f}đ".replace(",", ".")
+    return f"{int(amount):,.0f}đ".replace(",", ".")
 
 
 def size_labels(category: str) -> tuple[str, str]:
@@ -163,6 +163,7 @@ st.session_state.setdefault("cart", [])
 st.session_state.setdefault("promo_code", "")
 st.session_state.setdefault("orders", [])
 st.session_state.setdefault("draft_order_code", gen_order_code())
+st.session_state.setdefault("latest_receipt", None)
 st.session_state.setdefault("chat_open", False)
 st.session_state.setdefault(
     "chat_messages",
@@ -180,21 +181,44 @@ st.markdown(
         [data-testid="stSidebar"], [data-testid="collapsedControl"] {
             display: none !important;
         }
+        .stApp, .stApp p, .stApp span, .stApp label, .stApp div {
+            color: #1F1614;
+        }
         .stApp {
             background: linear-gradient(180deg, #FFF7F9 0%, #FFFDF9 45%, #F2FBF7 100%);
-            color: #2D1E1B;
         }
-        /* Banner lồng ảnh + tên quán */
+        /* Tuyệt đối không dùng ô màu đen cho input/popover/card */
+        div[data-baseweb="input"] > div,
+        div[data-baseweb="popover"] > div,
+        div[data-testid="stExpander"] > div {
+            background-color: #FFFFFF !important;
+            color: #1F1614 !important;
+            border-color: #F0C4D4 !important;
+        }
+        div.stButton > button[kind="secondary"] {
+            background: #FFFFFF !important;
+            color: #1F1614 !important;
+            border: 1.5px solid #F0C4D4 !important;
+            border-radius: 999px !important;
+            font-weight: 700 !important;
+        }
+        div.stButton > button[kind="primary"] {
+            background: linear-gradient(135deg, #FF6B98 0%, #E11D48 100%) !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 999px !important;
+            font-weight: 700 !important;
+        }
+        /* Banner lồng ảnh */
         .hero-banner {
             display: grid;
             grid-template-columns: 1.25fr 1fr;
             gap: 20px;
             align-items: center;
-            background: linear-gradient(125deg, #FFE4EC 0%, #FFFDF8 52%, #E3F7EF 100%);
-            border: 1.5px solid #F3C4D4;
+            background: linear-gradient(125deg, #FFE6EE 0%, #FFFDF8 52%, #E4F8F0 100%);
+            border: 1.5px solid #F2C2D2;
             border-radius: 26px;
             padding: 24px 28px;
-            box-shadow: 0 12px 30px rgba(156, 72, 104, 0.10);
             margin-bottom: 14px;
         }
         @media (max-width: 820px) {
@@ -203,30 +227,29 @@ st.markdown(
         .shop-kicker {
             display: inline-block;
             background: #FFFFFF;
-            color: #B51D58;
-            border: 1px solid #F0B6C9;
+            color: #BE123C !important;
+            border: 1px solid #F9A8D4;
             padding: 4px 12px;
             border-radius: 999px;
             font-size: 12px;
             font-weight: 800;
-            letter-spacing: 0.4px;
         }
         .shop-name {
             font-size: 2rem;
             font-weight: 900;
-            color: #2D1E1B;
+            color: #1F1614 !important;
             margin: 8px 0 4px 0;
             line-height: 1.15;
         }
         .shop-tagline {
             font-size: 1.05rem;
             font-weight: 700;
-            color: #C92A65;
+            color: #BE123C !important;
             margin-bottom: 8px;
         }
         .shop-desc {
             font-size: 0.95rem;
-            color: #4E3834;
+            color: #3F2E2B !important;
             line-height: 1.5;
             margin-bottom: 12px;
         }
@@ -236,12 +259,11 @@ st.markdown(
             object-fit: cover;
             border-radius: 20px;
             border: 3px solid #FFFFFF;
-            box-shadow: 0 10px 22px rgba(45, 30, 27, 0.12);
         }
         .promo-strip {
             background: #E8F8F1;
-            border: 1px solid #B7E4D0;
-            color: #1B4332;
+            border: 1.5px solid #A7F3D0;
+            color: #065F46 !important;
             border-radius: 14px;
             padding: 10px 16px;
             text-align: center;
@@ -257,7 +279,6 @@ st.markdown(
             display: flex;
             flex-direction: column;
             height: 395px;
-            box-shadow: 0 6px 18px rgba(45, 30, 27, 0.05);
             margin-bottom: 6px;
         }
         .menu-img {
@@ -274,19 +295,21 @@ st.markdown(
             margin-top: 8px;
             font-size: 12px;
             font-weight: 700;
-            color: #4E3834;
             min-height: 22px;
         }
         .badge-chip {
-            background: #FFF0F5;
-            color: #B51D58;
+            background: #FFF1F2;
+            color: #BE123C !important;
+            border: 1px solid #FECDD3;
             padding: 2px 8px;
             border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
         }
         .menu-name {
             font-size: 15.5px;
             font-weight: 800;
-            color: #2D1E1B;
+            color: #1F1614 !important;
             margin-top: 4px;
             white-space: nowrap;
             overflow: hidden;
@@ -294,7 +317,7 @@ st.markdown(
         }
         .menu-desc {
             font-size: 12.5px;
-            color: #654E49;
+            color: #57413D !important;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -306,29 +329,74 @@ st.markdown(
             margin-top: auto;
             font-size: 17px;
             font-weight: 900;
-            color: #C92A65;
+            color: #BE123C !important;
             padding-top: 6px;
         }
-        /* Nút robot tròn góc phải dưới */
+        /* Hóa đơn kiểu Shopee (khung điện thoại trên mobile & desktop) */
+        .shopee-phone-wrap {
+            max-width: 440px;
+            margin: 14px auto 22px auto;
+            background: #FFF8F6;
+            border: 2px solid #FDBA74;
+            border-radius: 28px;
+            padding: 16px;
+            box-shadow: 0 14px 32px rgba(190, 18, 60, 0.12);
+        }
+        .shopee-header {
+            background: linear-gradient(90deg, #F97316 0%, #E11D48 100%);
+            color: #FFFFFF !important;
+            border-radius: 18px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+        }
+        .shopee-header * {
+            color: #FFFFFF !important;
+        }
+        .shopee-box {
+            background: #FFFFFF;
+            border: 1px solid #FED7AA;
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+        }
+        .shopee-item {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px dashed #F3E8E2;
+        }
+        .shopee-item:last-child {
+            border-bottom: none;
+        }
+        .shopee-thumb {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1px solid #F2D0DC;
+        }
+        /* Nút tròn robot cầm kem góc phải */
         .robot-float-anchor {
             position: fixed;
-            right: 22px;
-            bottom: 22px;
+            right: 20px;
+            bottom: 20px;
             z-index: 999;
         }
         .robot-btn-wrap div.stButton > button {
             width: 68px !important;
             height: 68px !important;
             border-radius: 50% !important;
-            background: linear-gradient(135deg, #FF7AA2 0%, #D6336C 100%) !important;
+            background: linear-gradient(135deg, #FF6B98 0%, #E11D48 100%) !important;
             color: #FFFFFF !important;
             border: 3px solid #FFFFFF !important;
-            box-shadow: 0 10px 24px rgba(214, 51, 108, 0.35) !important;
+            box-shadow: 0 10px 24px rgba(225, 29, 72, 0.30) !important;
             font-size: 26px !important;
             padding: 0 !important;
         }
         .chat-panel {
-            background: #FFFDFB;
+            background: #FFFFFF;
             border: 1.5px solid #F0BFD0;
             border-radius: 20px;
             padding: 14px 18px;
@@ -343,7 +411,6 @@ st.markdown(
             border-radius: 22px;
             padding: 24px;
             margin-top: 24px;
-            color: #2D1E1B;
         }
     </style>
     """,
@@ -357,7 +424,14 @@ def add_to_cart(product: dict, size_choice: str, price: int) -> None:
             item["qty"] += 1
             return
     st.session_state.cart.append(
-        {"id": product["id"], "name": product["name"], "size": size_choice, "price": price, "qty": 1}
+        {
+            "id": product["id"],
+            "name": product["name"],
+            "size": size_choice,
+            "price": price,
+            "qty": 1,
+            "image": product["image"],
+        }
     )
 
 
@@ -410,7 +484,57 @@ def try_auto_add(user_text: str) -> str | None:
     return None
 
 
-# ==================== TOP BAR (CHỈ NÚT CHỨC NĂNG) ====================
+def render_shopee_receipt(order: dict) -> None:
+    items_html = ""
+    for item in order.get("items", []):
+        line_price = int(item.get("price", 0)) * int(item.get("qty", 1))
+        items_html += (
+            f'<div class="shopee-item">'
+            f'<img class="shopee-thumb" src="{item.get("image", "")}" alt="{item.get("name", "")}">'
+            f'<div style="flex:1;min-width:0;">'
+            f'<div style="font-weight:800;font-size:14px;">{item.get("name", "")}</div>'
+            f'<div style="font-size:12px;color:#57413D;">Quy cách: {item.get("size", "")} · x{item.get("qty", 1)}</div>'
+            f'</div>'
+            f'<div style="font-weight:800;color:#BE123C;font-size:13.5px;">{format_vnd(line_price)}</div>'
+            f'</div>'
+        )
+
+    st.markdown(
+        f"""
+        <div class="shopee-phone-wrap">
+            <div class="shopee-header">
+                <div style="font-size:12px;font-weight:700;opacity:0.95;">🧾 HÓA ĐƠN ĐIỆN TỬ · 2 ANH ZAI EXPRESS</div>
+                <div style="font-size:19px;font-weight:900;margin-top:2px;">Đặt hàng thành công!</div>
+                <div style="font-size:12.5px;margin-top:4px;">Mã đơn: <b>{order.get("code", "")}</b> · {order.get("time", "")}</div>
+            </div>
+            <div class="shopee-box">
+                <div style="font-size:13px;"><b>Khách hàng:</b> {order.get("customer", "Khách lẻ")}</div>
+                <div style="font-size:13px;margin-top:4px;"><b>Hình thức:</b> {order.get("mode", "Ăn tại đây")}</div>
+                <div style="font-size:13px;margin-top:4px;"><b>Địa chỉ:</b> {order.get("address", "Tại quán")}</div>
+            </div>
+            <div class="shopee-box">
+                <div style="font-size:13px;font-weight:800;margin-bottom:4px;">Sản phẩm đã đặt</div>
+                {items_html}
+            </div>
+            <div class="shopee-box">
+                <div style="display:flex;justify-content:space-between;font-size:13px;">
+                    <span>Tạm tính</span><b>{format_vnd(order.get("subtotal", 0))}</b>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;color:#059669;margin-top:4px;">
+                    <span>Giảm giá ({order.get("promo") or "Không"})</span><b>-{format_vnd(order.get("discount", 0))}</b>
+                </div>
+                <hr style="border:none;border-top:1px dashed #FED7AA;margin:8px 0;">
+                <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;color:#BE123C;">
+                    <span>Tổng thanh toán</span><span>{format_vnd(order.get("total", 0))}</span>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ==================== TOP BAR ====================
 cart_count = sum(i["qty"] for i in st.session_state.cart)
 b1, b2, b3, b4 = st.columns([2.2, 1, 0.9, 0.9], vertical_alignment="center")
 with b1:
@@ -469,29 +593,49 @@ with cart_pop:
             st.error("Vui lòng nhập địa chỉ ship.")
         else:
             final_code = order_code.strip() or gen_order_code()
-            st.session_state.orders.insert(
-                0,
-                {
-                    "code": final_code,
-                    "customer": customer_name.strip() or "Khách lẻ",
-                    "mode": dining_mode,
-                    "address": ship_address.strip() if dining_mode == "Mang đi ship" else "Tại quán",
-                    "total": total,
-                },
-            )
+            new_order = {
+                "code": final_code,
+                "customer": customer_name.strip() or "Khách lẻ",
+                "mode": dining_mode,
+                "address": ship_address.strip() if dining_mode == "Mang đi ship" else "Tại quán",
+                "items": [dict(i) for i in st.session_state.cart],
+                "subtotal": subtotal,
+                "promo": st.session_state.promo_code,
+                "discount": discount,
+                "total": total,
+                "time": datetime.now().strftime("%d/%m %H:%M"),
+            }
+            st.session_state.orders.insert(0, new_order)
+            st.session_state.latest_receipt = new_order
             st.session_state.cart = []
             st.session_state.promo_code = ""
             st.session_state.draft_order_code = gen_order_code()
-            st.balloons()
-            st.success(f"Đã tạo đơn **{final_code}**!")
+            st.rerun()
 
 with orders_pop:
     st.markdown("#### Đơn đã tạo")
     if not st.session_state.orders:
         st.caption("Chưa có đơn hàng nào.")
-    for o in st.session_state.orders[:8]:
-        st.write(f"**{o['code']}** · {o['customer']} · {o['mode']} · {format_vnd(o['total'])}")
-        st.caption(o["address"])
+    for idx, o in enumerate(st.session_state.orders[:8]):
+        code = o.get("code", f"DON-{idx+1}")
+        cust = o.get("customer", "Khách lẻ")
+        mode = o.get("mode", "Ăn tại đây")
+        total_o = o.get("total", 0)
+        addr = o.get("address", "Tại quán")
+        st.write(f"**{code}** · {cust} · {mode} · {format_vnd(total_o)}")
+        st.caption(addr)
+        if st.button("Xem hóa đơn", key=f"view_inv_{idx}", use_container_width=True):
+            st.session_state.latest_receipt = o
+            st.rerun()
+
+# ==================== HÓA ĐƠN KIỂU SHOPEE (KHI VỪA ĐẶT) ====================
+if st.session_state.latest_receipt:
+    render_shopee_receipt(st.session_state.latest_receipt)
+    _, c_btn, _ = st.columns([2, 1.4, 2])
+    with c_btn:
+        if st.button("Đóng hóa đơn", use_container_width=True):
+            st.session_state.latest_receipt = None
+            st.rerun()
 
 # ==================== BANNER LỒNG ẢNH ====================
 st.markdown(
@@ -561,7 +705,7 @@ for start in range(0, len(filtered), 4):
                 st.toast(f"Đã thêm {p['name']} ({choice})")
                 st.rerun()
 
-# ==================== CHATBOT GEMINI AI (MỞ TỪ NÚT ROBOT) ====================
+# ==================== CHATBOT GEMINI AI ====================
 if st.session_state.chat_open:
     st.markdown('<div class="chat-panel">', unsafe_allow_html=True)
     c_title, c_close = st.columns([6, 1])
@@ -590,7 +734,6 @@ if st.session_state.chat_open:
         st.rerun()
     st.markdown("</div>", unsafe_allow_html=True)
 
-# Nút tròn robot cầm kem cố định góc phải dưới
 st.markdown('<div class="robot-float-anchor"><div class="robot-btn-wrap">', unsafe_allow_html=True)
 if st.button("🤖🍦", key="fab_robot", help="Mở Chatbot Gemini AI"):
     st.session_state.chat_open = not st.session_state.chat_open
